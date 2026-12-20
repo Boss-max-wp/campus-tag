@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>校園鬼抓人</title>
+<meta name="description" content="用手機在校園裡玩的真人鬼抓人。鬼每隔幾分鐘才看得到大家的位置一次。">
+<meta name="theme-color" content="#e5412d">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap">
+<style>/*LEAFLET_CSS*/</style>
+<style>
+:root{--red:#e5412d;--teal:#0c8a7b;--ink:#1d1512;--chalk:#fff8ee;--role:var(--red);color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--red);color:var(--ink);font:16px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:hidden}
+button,input,select{font:inherit;color:inherit}
+button{min-height:52px;border:0;border-radius:14px;padding:10px 18px;font-weight:900;cursor:pointer;background:var(--ink);color:var(--chalk)}
+button.sub{background:transparent;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+input,select{width:100%;min-height:52px;border:2px solid var(--ink);border-radius:14px;background:#fff;padding:8px 14px}
+label{display:grid;gap:4px;font-weight:700}
+h1,h2,p{margin:0}
+.view{display:none;min-height:100%;max-width:520px;margin:auto;padding:max(16px,env(safe-area-inset-top)) 18px max(20px,env(safe-area-inset-bottom));flex-direction:column;gap:14px}
+.view.on{display:flex}
+h1{font-size:52px;font-weight:900;line-height:1.02;color:var(--chalk)}
+h2{font-size:26px;font-weight:900;line-height:1.2}
+.lead{color:var(--chalk)}
+.art{width:calc(100% + 36px);margin:0 -18px;display:block}
+.box{background:var(--chalk);border-radius:22px;padding:18px;display:grid;gap:12px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.small{font-size:14px}
+.code{font-size:30px;font-weight:900;letter-spacing:.06em;text-align:center}
+#qr{display:grid;place-items:center}#qr svg{width:170px;height:170px}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #1d151226;padding:6px 0}
+li b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}li span{flex:none}
+/* 遊戲中 */
+#game{max-width:none;padding:0;height:100%;gap:0;background:var(--role)}
+#map{flex:1;min-height:200px;background:#d9d4c8}
+.leaflet-tile-pane{filter:grayscale(.75) contrast(.95)}
+#hud{background:var(--role);color:#fff;padding:12px 16px max(14px,env(safe-area-inset-bottom));display:grid;gap:10px}
+#hud>*{max-width:560px;width:100%;margin-inline:auto}
+.top{display:flex;justify-content:space-between;align-items:end;gap:10px}
+.big{font-size:40px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+#tip{font-weight:700}
+#warn{background:#ffd23f;color:var(--ink);font-weight:900;border-radius:12px;padding:10px 14px}
+#mycode{background:#fff;color:var(--ink);border-radius:14px;text-align:center;padding:6px 10px}
+#mycode strong{display:block;font-size:44px;line-height:1.1;letter-spacing:.15em}
+#hud button{background:#fff;color:var(--ink)}#hud button.sub{background:transparent;color:#fff}
+.pin{display:grid;justify-items:center;transform:translate(-50%,-50%);width:max-content}
+.pin i{width:20px;height:20px;border-radius:50%;background:var(--teal);border:3px solid #fff;box-shadow:0 1px 5px #0008}
+.pin.me i{background:var(--ink)}.pin span{background:#fff;color:var(--ink);font:700 13px/1.3 "Noto Sans TC",sans-serif;padding:1px 7px;border-radius:8px;margin-top:2px;box-shadow:0 1px 4px #0005}
+.pin.old{opacity:.55}
+dialog{border:0;border-radius:22px;background:var(--chalk);color:var(--ink);padding:20px;width:min(92vw,420px)}
+dialog::backdrop{background:#1d1512b8}dialog form{display:grid;gap:12px}
+#num{font-size:44px;font-weight:900;text-align:center;letter-spacing:.2em}
+#toast{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);background:var(--ink);color:var(--chalk);font-weight:700;padding:12px 18px;border-radius:14px;z-index:9999;width:max-content;max-width:92vw}
+#card{width:100%;max-width:340px;margin:auto;display:block;border-radius:16px}
+[hidden]{display:none!important}
+</style></head><body>
+<main class="view on" id="home">
+ <h1>校園<br>鬼抓人</h1>
+ <svg class="art" viewBox="0 0 400 210" role="img" aria-label="鬼在校園裡追著逃跑的人">
+  <circle cx="318" cy="62" r="38" fill="#ffd23f"/>
+  <path d="M0 128h48V84h62v44h26V62h74v66h30V96h58v32h102v82H0z" fill="#b92d1d"/>
+  <g fill="#ffd23f"><path d="M60 96h12v12H60zM86 96h12v12H86zM150 76h14v14h-14zM180 76h14v14h-14zM150 102h14v14h-14zM254 106h12v10h-12z"/></g>
+  <path d="M0 172q200-18 400 0v38H0z" fill="#1d1512"/>
+  <ellipse cx="124" cy="178" rx="50" ry="6" fill="#0006"/>
+  <path d="M76 168c-4-60 10-108 52-108 38 0 50 34 52 62l24-14c8-4 14 6 7 12l-28 24c2 12 5 20 10 27-12 4-18-3-24-8-6 8-16 10-24 2-8 9-20 9-27 1-12 9-26 10-42 2z" fill="#fff8ee"/>
+  <path d="M76 168c-4-60 10-108 52-108-24 14-32 58-24 106-9 6-19 6-28 2z" fill="#e9d8c4"/>
+  <ellipse cx="132" cy="96" rx="7" ry="10"/><ellipse cx="160" cy="96" rx="7" ry="10"/><path d="M134 116q14 18 28-2-14 4-28 2z" fill="#e5412d"/>
+  <g stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="13"><path d="M304 138l22 14-8 26M302 140l-18 16-24-4" stroke="#fff8ee"/><path d="M314 104l-10 34" stroke="#17a794" stroke-width="22"/><path d="M314 108l22 12 14-12M310 108l-20 6-8-14" stroke="#17a794" stroke-width="10"/></g>
+  <circle cx="321" cy="82" r="14" fill="#f3c19c"/><path d="M307 80c0-20 28-20 28-3-8-4-18-5-28 3z" fill="#fff8ee"/>
+ </svg>
+ <p class="lead">鬼每隔幾分鐘才看得到大家的位置一次，其他時間只能靠眼睛找。</p>
+ <section class="box">
+  <label>你的暱稱<input id="name" maxlength="10" autocomplete="nickname" placeholder="例如：阿彰"></label>
+  <button id="mk">開一間房</button>
+  <div class="row"><input id="joincode" aria-label="房間代碼" placeholder="房間代碼" maxlength="14" autocapitalize="characters" autocomplete="off"><button id="jn" class="sub">加入</button></div>
+  <button id="solo" class="sub">一個人先試玩（不用出門）</button>
+ </section>
+ <p class="lead small">位置只在「現身」的瞬間加密傳給同房的人，不會存下來。請在沒有車的地方玩，跑步時別盯著手機。</p>
+</main>
+
+<section class="view" id="lobby">
+ <h2 style="color:var(--chalk)">等大家加入</h2>
+ <div class="box"><div id="qr"></div><div class="code" id="rc"></div><button id="copy">複製邀請連結</button></div>
+ <div class="box"><h2 id="pc"></h2><ul id="plist"></ul><p class="small" id="gps"></p></div>
+ <div class="box" id="opts">
+  <div class="row">
+   <label>一局多久<select id="oDur"><option value="10">10 分鐘</option><option value="15" selected>15 分鐘</option><option value="20">20 分鐘</option><option value="30">30 分鐘</option></select></label>
+   <label>幾分鐘現身<select id="oInt"><option value="1">1 分鐘</option><option value="2">2 分鐘</option><option value="3" selected>3 分鐘</option></select></label>
+   <label>幾隻鬼<select id="oGh"><option>1</option><option>2</option><option>3</option></select></label>
+   <label>活動範圍<select id="oRad"><option value="100">100 公尺</option><option value="200" selected>200 公尺</option><option value="300">300 公尺</option><option value="500">500 公尺</option></select></label>
+  </div>
+  <label>被抓到以後<select id="oInf"><option value="1">變成鬼一起抓</option><option value="0">出局</option></select></label>
+  <p class="small">範圍以你現在站的地方為中心。開始後有 60 秒可以躲。</p>
+  <button id="start">開始，隨機選鬼</button>
+ </div>
+ <p class="lead" id="waithost">等房主按開始。手機請保持亮著。</p>
+ <button class="sub lead" id="leave">離開房間</button>
+</section>
+
+<section class="view" id="game">
+ <div id="map"></div>
+ <div id="hud">
+  <div id="warn" hidden></div>
+  <div class="top"><div><div id="role" style="font-weight:900"></div><div class="big" id="left">--:--</div></div><div style="text-align:right"><div id="nextl">下次現身</div><div class="big" id="next">--:--</div></div></div>
+  <p id="tip"></p>
+  <div id="mycode" hidden><span class="small">被碰到時，給鬼看這個號碼</span><strong></strong></div>
+  <button id="catch" hidden>抓到人了，輸入號碼</button>
+  <div class="row"><button id="who" class="sub">玩家狀況</button><button id="quit" class="sub">離開</button></div>
+ </div>
+</section>
+
+<section class="view" id="end">
+ <h1 id="et"></h1><p class="lead" id="es"></p>
+ <canvas id="card" width="720" height="900"></canvas>
+ <button id="share">分享這張圖</button>
+ <div class="box"><h2>誰撐最久</h2><ul id="rank"></ul></div>
+ <button id="again">再來一局</button><button class="sub lead" id="home2">回首頁</button>
+</section>
+
+<dialog id="dCatch"><form method="dialog"><h2>輸入對方手機上的號碼</h2><input id="num" inputmode="numeric" maxlength="3" aria-label="三位數號碼" autocomplete="off"><p id="numerr" class="small"></p><button id="numok" type="button">抓到了</button><button class="sub">取消</button></form></dialog>
+<dialog id="dWho"><form method="dialog"><h2>玩家狀況</h2><ul id="wlist"></ul><button>關閉</button></form></dialog>
+<dialog id="dAsk"><form method="dialog"><h2 id="askt"></h2><button id="asky" value="y">確定</button><button class="sub">取消</button></form></dialog>
+<div id="toast" role="status" hidden></div>
+<script>/*LIBS*/</script>
+<script>/*APP*/</script>
+</body></html>
