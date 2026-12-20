@@ -748,13 +748,13 @@ dialog::backdrop{background:#1d1512b8}dialog form{display:grid;gap:12px}
  <div class="box"><h2 id="pc"></h2><ul id="plist"></ul><p class="small" id="gps"></p></div>
  <div class="box" id="opts">
   <div class="row">
-   <label>一局多久<select id="oDur"><option value="10">10 分鐘</option><option value="15" selected>15 分鐘</option><option value="20">20 分鐘</option><option value="30">30 分鐘</option></select></label>
+   <label>一局多久<select id="oDur"><option value="10">10 分鐘</option><option value="15" selected>15 分鐘</option><option value="20">20 分鐘</option><option value="30">30 分鐘</option><option value="45">45 分鐘</option><option value="60">60 分鐘</option></select></label>
    <label>幾分鐘現身<select id="oInt"><option value="1">1 分鐘</option><option value="2">2 分鐘</option><option value="3" selected>3 分鐘</option></select></label>
    <label>幾隻鬼<select id="oGh"><option>1</option><option>2</option><option>3</option></select></label>
-   <label>活動範圍<select id="oRad"><option value="100">100 公尺</option><option value="200" selected>200 公尺</option><option value="300">300 公尺</option><option value="500">500 公尺</option></select></label>
+   <label>活動範圍<select id="oRad"><option value="100">100 公尺</option><option value="200" selected>200 公尺</option><option value="300">300 公尺</option><option value="500">500 公尺</option><option value="800">800 公尺</option><option value="1000">1 公里</option><option value="2000">2 公里</option><option value="3000">3 公里</option></select></label>
   </div>
   <label>被抓到以後<select id="oInf"><option value="1">變成鬼一起抓</option><option value="0">出局</option></select></label>
-  <p class="small">範圍以你現在站的地方為中心。開始後有 60 秒可以躲。</p>
+  <p class="small" id="radtip"></p>
   <button id="start">開始，隨機選鬼</button>
  </div>
  <p class="lead" id="waithost">等房主按開始。手機請保持亮著。</p>
@@ -3114,7 +3114,7 @@ var qrcode = function() {
 <script>{
 const $=i=>document.getElementById(i), now=()=>Date.now();
 const BROKERS=window.TEST_BROKERS||{A:'wss://broker.hivemq.com:8884/mqtt',B:'wss://broker.emqx.io:8084/mqtt'};
-const AB='ABCDEFGHJKMNPQRSTUVWXYZ23456789', PREP=window.TEST_PREP||60e3;
+const AB='ABCDEFGHJKMNPQRSTUVWXYZ23456789', prepMs=rad=>window.TEST_PREP||(rad>=2000?300e3:rad>=800?180e3:60e3);
 const rnd=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n;
 const store={get(k){try{return JSON.parse(localStorage.getItem('tag.'+k))}catch{return null}},set(k,v){try{localStorage.setItem('tag.'+k,JSON.stringify(v))}catch{}}};
 let me=store.get('pid'); if(!me){me=Array.from({length:8},()=>AB[rnd(31)]).join('');store.set('pid',me)}
@@ -3193,6 +3193,8 @@ function gps(){
     e=>{$('gps').textContent=e.code===1?'定位被關掉了。到瀏覽器設定允許這個網站使用位置，再重新整理。':'暫時抓不到位置，到室外試試';if(e.code===1){navigator.geolocation.clearWatch(watch);watch=null}},{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
 }
 async function keepOn(){try{if(!wake||wake.released)wake=await navigator.wakeLock?.request('screen')}catch{}}
+function radTip(){const v=+$('oRad').value,m=v>=2000?5:v>=800?3:1;$('radtip').textContent='以你現在站的地方為中心，往外 '+(v>=1000?v/1000+' 公里':v+' 公尺')+'。開始後有 '+m+' 分鐘可以躲。'+(v>=500?'這個範圍會有馬路，約好只能走路、遵守紅綠燈，不能騎車。':'')}
+$('oRad').onchange=radTip;radTip();
 $('start').onclick=()=>{
   const ids=Object.values(S.players).filter(p=>p.online).map(p=>p.id),g=+$('oGh').value;
   if(ids.length<2)return toast('至少要 2 個人才能開始');if(g>=ids.length)return toast('鬼太多了，至少留一個人逃');
@@ -3200,7 +3202,7 @@ $('start').onclick=()=>{
   for(let i=ids.length-1;i>0;i--){const j=rnd(i+1);[ids[i],ids[j]]=[ids[j],ids[i]]}
   const codes=new Set;while(codes.size<ids.length)codes.add(String(100+rnd(900)));const cs=[...codes],roles={};
   ids.forEach((id,i)=>roles[id]={name:S.players[id].name,ghost:i<g,code:cs[i]});
-  net.send('cfg','x',{round:now(),phase:'play',at:now(),prep:PREP,dur:+$('oDur').value*6e4,int:+$('oInt').value*6e4,infect:$('oInf').value==='1',rad:+$('oRad').value,c:{lat:pos.lat,lng:pos.lng},roles},true);
+  net.send('cfg','x',{round:now(),phase:'play',at:now(),prep:prepMs(+$('oRad').value),dur:+$('oDur').value*6e4,int:+$('oInt').value*6e4,infect:$('oInf').value==='1',rad:+$('oRad').value,c:{lat:pos.lat,lng:pos.lng},roles},true);
 };
 async function quit(){
   if(!solo&&net){const n=net;if(S.cfg?.phase==='play'&&!ended&&inGame(me)&&!born(me)&&!C(me))n.send('c',me,{round:S.cfg.round,at:now(),by:'',quit:true},true);n.send('p',me,{id:me,left:true,online:false},true);n.close()}

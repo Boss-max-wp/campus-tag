@@ -1,7 +1,7 @@
 {
 const $=i=>document.getElementById(i), now=()=>Date.now();
 const BROKERS=window.TEST_BROKERS||{A:'wss://broker.hivemq.com:8884/mqtt',B:'wss://broker.emqx.io:8084/mqtt'};
-const AB='ABCDEFGHJKMNPQRSTUVWXYZ23456789', PREP=window.TEST_PREP||60e3;
+const AB='ABCDEFGHJKMNPQRSTUVWXYZ23456789', prepMs=rad=>window.TEST_PREP||(rad>=2000?300e3:rad>=800?180e3:60e3);
 const rnd=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n;
 const store={get(k){try{return JSON.parse(localStorage.getItem('tag.'+k))}catch{return null}},set(k,v){try{localStorage.setItem('tag.'+k,JSON.stringify(v))}catch{}}};
 let me=store.get('pid'); if(!me){me=Array.from({length:8},()=>AB[rnd(31)]).join('');store.set('pid',me)}
@@ -80,6 +80,8 @@ function gps(){
     e=>{$('gps').textContent=e.code===1?'定位被關掉了。到瀏覽器設定允許這個網站使用位置，再重新整理。':'暫時抓不到位置，到室外試試';if(e.code===1){navigator.geolocation.clearWatch(watch);watch=null}},{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
 }
 async function keepOn(){try{if(!wake||wake.released)wake=await navigator.wakeLock?.request('screen')}catch{}}
+function radTip(){const v=+$('oRad').value,m=v>=2000?5:v>=800?3:1;$('radtip').textContent='以你現在站的地方為中心，往外 '+(v>=1000?v/1000+' 公里':v+' 公尺')+'。開始後有 '+m+' 分鐘可以躲。'+(v>=500?'這個範圍會有馬路，約好只能走路、遵守紅綠燈，不能騎車。':'')}
+$('oRad').onchange=radTip;radTip();
 $('start').onclick=()=>{
   const ids=Object.values(S.players).filter(p=>p.online).map(p=>p.id),g=+$('oGh').value;
   if(ids.length<2)return toast('至少要 2 個人才能開始');if(g>=ids.length)return toast('鬼太多了，至少留一個人逃');
@@ -87,7 +89,7 @@ $('start').onclick=()=>{
   for(let i=ids.length-1;i>0;i--){const j=rnd(i+1);[ids[i],ids[j]]=[ids[j],ids[i]]}
   const codes=new Set;while(codes.size<ids.length)codes.add(String(100+rnd(900)));const cs=[...codes],roles={};
   ids.forEach((id,i)=>roles[id]={name:S.players[id].name,ghost:i<g,code:cs[i]});
-  net.send('cfg','x',{round:now(),phase:'play',at:now(),prep:PREP,dur:+$('oDur').value*6e4,int:+$('oInt').value*6e4,infect:$('oInf').value==='1',rad:+$('oRad').value,c:{lat:pos.lat,lng:pos.lng},roles},true);
+  net.send('cfg','x',{round:now(),phase:'play',at:now(),prep:prepMs(+$('oRad').value),dur:+$('oDur').value*6e4,int:+$('oInt').value*6e4,infect:$('oInf').value==='1',rad:+$('oRad').value,c:{lat:pos.lat,lng:pos.lng},roles},true);
 };
 async function quit(){
   if(!solo&&net){const n=net;if(S.cfg?.phase==='play'&&!ended&&inGame(me)&&!born(me)&&!C(me))n.send('c',me,{round:S.cfg.round,at:now(),by:'',quit:true},true);n.send('p',me,{id:me,left:true,online:false},true);n.close()}
