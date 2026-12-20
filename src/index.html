@@ -71,14 +71,14 @@ dialog::backdrop{background:#1d1512b8}dialog form{display:grid;gap:12px}
   <g stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="13"><path d="M304 138l22 14-8 26M302 140l-18 16-24-4" stroke="#fff8ee"/><path d="M314 104l-10 34" stroke="#17a794" stroke-width="22"/><path d="M314 108l22 12 14-12M310 108l-20 6-8-14" stroke="#17a794" stroke-width="10"/></g>
   <circle cx="321" cy="82" r="14" fill="#f3c19c"/><path d="M307 80c0-20 28-20 28-3-8-4-18-5-28 3z" fill="#fff8ee"/>
  </svg>
- <p class="lead">鬼每隔幾分鐘才看得到大家的位置一次，其他時間只能靠眼睛找。</p>
+ <p class="lead">躲一兩分鐘，現身 30 秒，再躲起來。沒現身的時候，鬼只能靠眼睛找。</p>
  <section class="box">
   <label>你的暱稱<input id="name" maxlength="10" autocomplete="nickname" placeholder="例如：阿彰"></label>
   <button id="mk">開一間房</button>
   <div class="row"><input id="joincode" aria-label="房間代碼" placeholder="房間代碼" maxlength="14" autocapitalize="characters" autocomplete="off"><button id="jn" class="sub">加入</button></div>
   <button id="solo" class="sub">一個人先試玩（不用出門）</button>
  </section>
- <p class="lead small">位置只在「現身」的瞬間加密傳給同房的人，不會存下來。請在沒有車的地方玩，跑步時別盯著手機。</p>
+ <p class="lead small">位置只在現身或跑出範圍時，加密傳給同房的人，不會存下來。請在沒有車的地方玩，跑步時別盯著手機。</p>
 </main>
 
 <section class="view" id="lobby">
@@ -88,11 +88,12 @@ dialog::backdrop{background:#1d1512b8}dialog form{display:grid;gap:12px}
  <div class="box" id="opts">
   <div class="row">
    <label>一局多久<select id="oDur"><option value="10">10 分鐘</option><option value="15" selected>15 分鐘</option><option value="20">20 分鐘</option><option value="30">30 分鐘</option><option value="45">45 分鐘</option><option value="60">60 分鐘</option></select></label>
-   <label>幾分鐘現身<select id="oInt"><option value="1">1 分鐘</option><option value="2">2 分鐘</option><option value="3" selected>3 分鐘</option></select></label>
+   <label>每次隱藏<select id="oInt"><option value="1">1 分鐘</option><option value="1.5">1 分半</option><option value="2" selected>2 分鐘</option><option value="3">3 分鐘</option></select></label>
+   <label>每次現身<select id="oShow"><option value="15">15 秒</option><option value="30" selected>30 秒</option><option value="60">60 秒</option></select></label>
    <label>幾隻鬼<select id="oGh"><option>1</option><option>2</option><option>3</option></select></label>
    <label>活動範圍<select id="oRad"><option value="100">100 公尺</option><option value="200" selected>200 公尺</option><option value="300">300 公尺</option><option value="500">500 公尺</option><option value="800">800 公尺</option><option value="1000">1 公里</option><option value="2000">2 公里</option><option value="3000">3 公里</option></select></label>
+   <label>被抓到以後<select id="oInf"><option value="1">變成鬼</option><option value="0">出局</option></select></label>
   </div>
-  <label>被抓到以後<select id="oInf"><option value="1">變成鬼一起抓</option><option value="0">出局</option></select></label>
   <p class="small" id="radtip"></p>
   <button id="start">開始，隨機選鬼</button>
  </div>

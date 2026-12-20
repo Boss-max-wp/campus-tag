@@ -5,7 +5,7 @@ const AB='ABCDEFGHJKMNPQRSTUVWXYZ23456789', prepMs=rad=>window.TEST_PREP||(rad>=
 const rnd=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n;
 const store={get(k){try{return JSON.parse(localStorage.getItem('tag.'+k))}catch{return null}},set(k,v){try{localStorage.setItem('tag.'+k,JSON.stringify(v))}catch{}}};
 let me=store.get('pid'); if(!me){me=Array.from({length:8},()=>AB[rnd(31)]).join('');store.set('pid',me)}
-let room=null,host=false,net=null,solo=false,S=fresh(),pos=null,watch=null,wake=null,sent=-1,ended=null,map=null,layers=null,ring=null,meMk=null,outAt=0,outSent=false,audio=null,lastNext=null,goal=null;
+let room=null,host=false,net=null,solo=false,S=fresh(),pos=null,watch=null,wake=null,sent=-1,ended=null,map=null,layers=null,ring=null,meMk=null,outAt=0,outSent=false,lastSend=0,wasVis=false,audio=null,lastNext=null,goal=null;
 function fresh(){return{cfg:null,players:{},catches:{},locs:{}}}
 const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return(s/60|0)+':'+String(s%60).padStart(2,'0')};
 const dist=(a,b)=>{const r=Math.PI/180,x=(b.lng-a.lng)*r*Math.cos((a.lat+b.lat)/2*r),y=(b.lat-a.lat)*r;return Math.hypot(x,y)*6371e3};
@@ -43,9 +43,9 @@ const str=(v,n)=>String(v??'').slice(0,n);
 function recv(kind,id,o){
   if(kind==='p'){ if(id===me&&!o.online&&!solo){net.send('p',me,{id:me,name:myName(),online:true},true);return}
     S.players[id]={id,name:str(o.name,10)||'無名',online:!!o.online,left:!!o.left}; if(o.left)delete S.players[id]; }
-  else if(kind==='cfg'){ if(S.cfg&&o.round<S.cfg.round)return; const nw=!S.cfg||o.round!==S.cfg.round; S.cfg=o; if(nw){S.locs={};sent=-1;ended=null;outAt=0;outSent=false;for(const k in S.catches)if(S.catches[k].round!==o.round)delete S.catches[k]; if(o.phase==='play')begin(); else toLobby()} else if(o.phase==='play'&&o.ended)finish(); }
+  else if(kind==='cfg'){ if(S.cfg&&o.round<S.cfg.round)return; const nw=!S.cfg||o.round!==S.cfg.round; S.cfg=o; if(nw){S.locs={};sent=-1;ended=null;outAt=0;outSent=false;lastSend=0;wasVis=false;for(const k in S.catches)if(S.catches[k].round!==o.round)delete S.catches[k]; if(o.phase==='play')begin(); else toLobby()} else if(o.phase==='play'&&o.ended)finish(); }
   else if(kind==='c'){ if(S.cfg&&o.round<S.cfg.round)return; if(S.catches[id]?.round===o.round)return; S.catches[id]=o; if(S.cfg?.phase==='play'&&o.round===S.cfg.round&&now()-o.at<15e3){ if(id===me){beep(220,4);toast(S.cfg.infect?'你被抓了，現在換你當鬼':'你被抓了，出局',6000)} else toast(nm(id)+' 被抓到了') } }
-  else if(kind==='l'){ if(S.cfg&&o.round===S.cfg.round&&isFinite(o.lat)&&isFinite(o.lng)){S.locs[id]={lat:+o.lat,lng:+o.lng,at:+o.at,k:o.k}; drawPins()} }
+  else if(kind==='l'){ if(S.cfg&&o.round===S.cfg.round&&isFinite(o.lat)&&isFinite(o.lng)){S.locs[id]={lat:+o.lat,lng:+o.lng,at:+o.at,k:o.k,out:!!o.out}; drawPins()} }
   render();
 }
 const myName=()=>($('name').value.trim()||'玩家').slice(0,10);
@@ -73,10 +73,12 @@ async function enter(code,asHost){
   gps();toLobby();
 }
 function toLobby(){view('lobby');const q=qrcode(0,'M');q.addData(link());q.make();$('qr').innerHTML=q.createSvgTag({scalable:true,margin:2});$('rc').textContent=fmt(room);$('opts').hidden=!host;$('waithost').hidden=host;render()}
+function gotPos(p){pos={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,at:now()};$('gps').textContent='定位好了，誤差約 '+Math.round(pos.acc)+' 公尺';if(S.cfg?.phase==='play')drawMe()}
+const fresh1=()=>{if(!solo&&watch!=null)navigator.geolocation.getCurrentPosition(gotPos,()=>{},{enableHighAccuracy:true,maximumAge:2000,timeout:10000})};
 function gps(){
   if(watch!=null)return;if(!navigator.geolocation){$('gps').textContent='這支手機不支援定位';return}
   $('gps').textContent='正在抓你的位置，請按「允許」';
-  watch=navigator.geolocation.watchPosition(p=>{pos={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,at:now()};$('gps').textContent='定位好了，誤差約 '+Math.round(pos.acc)+' 公尺';if(S.cfg?.phase==='play')drawMe()},
+  watch=navigator.geolocation.watchPosition(gotPos,
     e=>{$('gps').textContent=e.code===1?'定位被關掉了。到瀏覽器設定允許這個網站使用位置，再重新整理。':'暫時抓不到位置，到室外試試';if(e.code===1){navigator.geolocation.clearWatch(watch);watch=null}},{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
 }
 async function keepOn(){try{if(!wake||wake.released)wake=await navigator.wakeLock?.request('screen')}catch{}}
@@ -85,11 +87,11 @@ $('oRad').onchange=radTip;radTip();
 $('start').onclick=()=>{
   const ids=Object.values(S.players).filter(p=>p.online).map(p=>p.id),g=+$('oGh').value;
   if(ids.length<2)return toast('至少要 2 個人才能開始');if(g>=ids.length)return toast('鬼太多了，至少留一個人逃');
-  if(!pos||now()-pos.at>120e3)return toast('還沒抓到你的位置，先允許定位');
+  if(!pos||now()-pos.at>300e3)return toast('還沒抓到你的位置，先允許定位');
   for(let i=ids.length-1;i>0;i--){const j=rnd(i+1);[ids[i],ids[j]]=[ids[j],ids[i]]}
   const codes=new Set;while(codes.size<ids.length)codes.add(String(100+rnd(900)));const cs=[...codes],roles={};
   ids.forEach((id,i)=>roles[id]={name:S.players[id].name,ghost:i<g,code:cs[i]});
-  net.send('cfg','x',{round:now(),phase:'play',at:now(),prep:prepMs(+$('oRad').value),dur:+$('oDur').value*6e4,int:+$('oInt').value*6e4,infect:$('oInf').value==='1',rad:+$('oRad').value,c:{lat:pos.lat,lng:pos.lng},roles},true);
+  net.send('cfg','x',{round:now(),phase:'play',at:now(),prep:prepMs(+$('oRad').value),dur:+$('oDur').value*6e4,int:window.TEST_INT||+$('oInt').value*6e4,show:window.TEST_SHOW||+$('oShow').value*1e3,infect:$('oInf').value==='1',rad:+$('oRad').value,c:{lat:pos.lat,lng:pos.lng},roles},true);
 };
 async function quit(){
   if(!solo&&net){const n=net;if(S.cfg?.phase==='play'&&!ended&&inGame(me)&&!born(me)&&!C(me))n.send('c',me,{round:S.cfg.round,at:now(),by:'',quit:true},true);n.send('p',me,{id:me,left:true,online:false},true);n.close()}
@@ -108,32 +110,36 @@ function begin(){
 const pin=(p,t,cls)=>{const d=document.createElement('div');d.className='pin '+cls;d.append(document.createElement('i'));const s=document.createElement('span');s.textContent=t;d.append(s);return L.marker(p,{icon:L.divIcon({html:d,className:'',iconSize:[0,0]}),interactive:false})};
 function drawMe(){if(!map||!pos)return;if(meMk)meMk.setLatLng(pos);else meMk=pin(pos,'你','me').addTo(map)}
 function canSee(){return inGame(me)?(isGhost(me)||!!C(me)):true}
-function drawPins(){if(!map||!S.cfg?.roles)return;layers.clearLayers();if(!canSee())return;for(const id of alive()){const l=S.locs[id];if(!l||id===me)continue;const s=Math.round((now()-l.at)/1000);pin(l,nm(id)+(s<5?'':' '+(s<60?s+' 秒前':(s/60|0)+' 分前')),s>30?'old':'').addTo(layers)}}
+function phase(t=now()){const c=S.cfg,show=c.show||30e3,per=c.int+show,el=t-T0(),k=el<0?-1:Math.floor(el/per);return{k,show,per,vis:k>=0&&el-k*per<show}}
+function drawPins(){if(!map||!S.cfg?.roles)return;layers.clearLayers();if(!canSee())return;const f=phase(),t=now();for(const id of alive()){const l=S.locs[id];if(!l||id===me)continue;const out=l.out&&t-l.at<12e3;if(!out&&!(f.vis&&l.k===f.k))continue;const s=Math.round((t-l.at)/1000);pin(l,nm(id)+(out?' 出界':'')+(s<8?'':' '+s+' 秒前'),s>15?'old':'').addTo(layers)}}
 
 /* ---------- 每秒更新 ---------- */
-function sendLoc(k){net.send('l',me,{round:S.cfg.round,lat:pos.lat,lng:pos.lng,at:now(),k})}
+function sendLoc(k,out){if(now()-lastSend<2800)return;lastSend=now();net.send('l',me,{round:S.cfg.round,lat:pos.lat,lng:pos.lng,at:now(),k,out})}
 function tick(){
   const c=S.cfg;if(c?.phase!=='play'||ended)return;
-  const t=now(),prep=t<T0(),k=prep?-1:Math.floor((t-T0())/c.int),runner=inGame(me)&&!isGhost(me)&&!C(me);
+  const t=now(),prep=t<T0(),{k,show,per,vis}=phase(t),runner=inGame(me)&&!isGhost(me)&&!C(me);
   if(c.ended||t>=TE()||!alive().length)return finish();
-  if(solo)soloTick(k);
+  if(solo)soloTick(k,vis);
   if(S.cfg!==c||ended)return;
-  if(k>sent&&k>=0){const first=sent;if(runner){if(pos&&t-pos.at<45e3){sent=k;sendLoc(k);beep(900,3);toast('你的位置剛剛被鬼看到了，快換地方')}}else{sent=k;if(canSee()&&first<k)beep(600,2)}}
+  if(k>sent){sent=k;if(vis){if(runner){fresh1();beep(900,3);toast('現身了，鬼現在看得到你')}else if(canSee()){beep(600,2);toast('大家現身了，快看地圖')}}}
+  if(wasVis&&!vis&&!prep){if(runner){beep(450,1);toast('隱藏了，快換地方')}else if(canSee())toast('位置消失了，靠眼睛找')}
+  wasVis=vis;
+  if(vis&&runner&&pos&&!solo&&t-pos.at<300e3)sendLoc(k,outSent);
   let w='';
-  if(runner&&pos&&!solo){const d=dist(pos,c.c)-c.rad;if(d>Math.max(5,Math.min(pos.acc,25))&&!prep){outAt||=t;const r=30e3-(t-outAt);if(r<=0&&!outSent){outSent=true;sendLoc(k);toast('你在範圍外太久，位置曝光了')}w='你跑出範圍了，'+(outSent?'位置已經曝光，快回來':Math.ceil(r/1000)+' 秒內回來，不然位置會曝光')}else{outAt=0;outSent=false}}
+  if(runner&&pos&&!solo){const d=dist(pos,c.c)-c.rad;if(d>Math.max(5,Math.min(pos.acc,25))&&!prep){outAt||=t;const r=(window.TEST_GRACE||30e3)-(t-outAt);if(r<=0){if(!outSent){outSent=true;beep(300,3)}sendLoc(k,true)}w=outSent?'你在範圍外，鬼會一直看到你，快回來':'你跑出範圍了，'+Math.ceil(r/1000)+' 秒內回來，不然鬼會一直看到你'}else{outAt=0;outSent=false}}
   if(!pos&&!solo&&inGame(me))w='抓不到你的位置，請允許定位或到室外';
   $('warn').hidden=!w;$('warn').textContent=w;
   const g=isGhost(me);document.documentElement.style.setProperty('--role',g?'#e5412d':runner?'#0c8a7b':'#4a403b');
   $('role').textContent=(g?'你是鬼':runner?'你是逃跑的人':'觀戰中')+'，剩 '+alive().length+' 人';
   $('left').textContent=mmss(prep?T0()-t:TE()-t);
-  const nx=T0()+(k+1)*c.int;$('nextl').textContent=prep?'鬼出發':'下次現身';$('next').textContent=prep?mmss(T0()-t):nx<TE()?mmss(nx-t):'最後衝刺';
+  const nx=T0()+(k+1)*per;$('nextl').textContent=prep?'鬼出發':vis?'現身中，還剩':'下次現身';$('next').textContent=prep?mmss(T0()-t):vis?mmss(Math.min(T0()+k*per+show,TE())-t):nx<TE()?mmss(nx-t):'最後衝刺';
   const miss=alive().filter(i=>i!==me&&S.locs[i]?.k!==k).length;
-  $('tip').textContent=solo?(prep?'逃跑的人正在躲，先準備':'點地圖就會往那裡走，碰到人就算抓到'):g?(prep?'閉眼，讓大家先躲':miss&&t-(T0()+k*c.int)>8e3?miss+' 個人的手機沒回報位置':'先碰到人，再輸入對方的號碼'):runner?(prep?'快躲，時間到位置會現身一次':'手機保持亮著，現身後記得換地方'):'這局結束後就能一起玩';
+  $('tip').textContent=solo?(prep?'逃跑的人正在躲，先準備':'點地圖就會往那裡走，碰到人就算抓到'):g?(prep?'閉眼，讓大家先躲':vis&&miss&&t-(T0()+k*per)>8e3?miss+' 個人的手機沒回報位置':vis?'他們正在現身，看地圖追':'現在看不到位置，先碰到人再輸入號碼'):runner?(prep?'快躲，時間到會現身 '+show/1000+' 秒':vis?'鬼看得到你，快跑':'鬼看不到你，手機保持亮著'):'這局結束後就能一起玩';
   $('mycode').hidden=!runner;if(runner)$('mycode').querySelector('strong').textContent=c.roles[me].code;
   $('catch').hidden=!g||prep||solo;drawPins();
 }
 setInterval(tick,window.TEST_TICK||1000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.cfg?.phase==='play'&&!ended){keepOn();tick()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.cfg?.phase==='play'&&!ended){keepOn();fresh1();tick()}});
 function list(el,rows){el.replaceChildren(...rows.map(([a,b])=>{const l=document.createElement('li'),x=document.createElement('b'),y=document.createElement('span');x.textContent=a;y.textContent=b;l.append(x,y);return l}))}
 function render(){
   const ps=Object.values(S.players).filter(p=>p.online);$('pc').textContent=ps.length+' 人在房間裡';list($('plist'),ps.map(p=>[p.name,p.id===me?'你':'']));
@@ -174,12 +180,12 @@ let bots=[],lastS=0;
 function startSolo(){
   unlock();solo=true;net=loop;host=false;S=fresh();const c={lat:24.1449,lng:120.7299};pos={...c,acc:5,at:now()};
   const names=['小綠','阿哲','胖虎哥','安安','班代'],roles={[me]:{name:myName(),ghost:true,code:'000'}};bots=names.map((n,i)=>{roles['b'+i]={name:n,ghost:false,code:String(101+i)};const p=move(c,i*1.26+Math.random(),60+Math.random()*80);return{id:'b'+i,p,to:p}});lastS=now();
-  recv('cfg','x',{round:now(),phase:'play',at:now(),prep:window.TEST_PREP||5e3,dur:180e3,int:20e3,infect:false,rad:170,c,roles});
+  recv('cfg','x',{round:now(),phase:'play',at:now(),prep:window.TEST_PREP||5e3,dur:180e3,int:20e3,show:10e3,infect:false,rad:170,c,roles});
 }
-function soloTick(k){
+function soloTick(k,vis){
   const t=now(),dt=Math.min(3,(t-lastS)/1000);lastS=t;pos.at=t;if(k<0)return;
   if(goal){const d=dist(pos,goal),s=Math.min(d,7*dt);if(d<1)goal=null;else Object.assign(pos,move(pos,bearing(pos,goal),s))}drawMe();
-  for(const b of bots){if(C(b.id))continue;if(dist(b.p,b.to)<3)b.to=move(S.cfg.c,Math.random()*6.28,Math.sqrt(Math.random())*S.cfg.rad*.92);b.p=move(b.p,bearing(b.p,b.to),Math.min(dist(b.p,b.to),1.8*dt));if(dist(b.p,pos)<14)tag(b.id,me);else if(k>sent)S.locs[b.id]={...b.p,at:t,k}}
+  for(const b of bots){if(C(b.id))continue;if(dist(b.p,b.to)<3)b.to=move(S.cfg.c,Math.random()*6.28,Math.sqrt(Math.random())*S.cfg.rad*.92);b.p=move(b.p,bearing(b.p,b.to),Math.min(dist(b.p,b.to),1.8*dt));if(dist(b.p,pos)<14)tag(b.id,me);else if(vis)S.locs[b.id]={...b.p,at:t,k}}
 }
 
 /* ---------- 啟動 ---------- */
