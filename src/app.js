@@ -81,11 +81,14 @@ function gpsHelp(){
   if(IOS)return '網站允許了，但 iPhone 本身沒開給 Safari。到「設定」→「隱私權與安全性」→「定位服務」：最上面要打開，再往下點「Safari 網站」，選「使用 App 期間」，並打開「精確位置」。改好回來按下面的按鈕。';
   return '到瀏覽器網址列左邊的圖示 →「權限」→ 允許「位置」，手機的定位（GPS）也要打開。改好按下面的按鈕。';
 }
+async function diag(e){let st='不明';try{st=(await navigator.permissions.query({name:'geolocation'})).state}catch{}
+  let m;if(INAPP)m=gpsHelp();else if(IOS&&st==='granted')m='網站這層已經允許了（你設定的沒錯），是 iPhone 系統那層擋住 Safari。到「設定」App 主畫面 →「隱私權與安全性」→「定位服務」→ 往下滑到 App 清單找「Safari 網站」→ 選「使用 App 期間」。';else m=gpsHelp();
+  $('gps').textContent=m+'（診斷：錯誤 '+e.code+'，網站權限 '+st+(IOS?'，iPhone':'')+(INAPP?'，App 內瀏覽器':'')+'）'}
 function gps(){
   if(watch!=null)return;if(!navigator.geolocation){$('gps').textContent='這支手機不支援定位';return}
   $('gps').textContent='正在抓你的位置，跳出詢問請按「允許」';$('regps').hidden=true;
   watch=navigator.geolocation.watchPosition(p=>{$('regps').hidden=true;gotPos(p)},
-    e=>{if(e.code===1){navigator.geolocation.clearWatch(watch);watch=null;$('gps').textContent=gpsHelp();$('regps').hidden=false}else if(!pos){$('gps').textContent='暫時抓不到位置，到室外或窗邊試試';$('regps').hidden=false}},{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
+    e=>{if(e.code===1){navigator.geolocation.clearWatch(watch);watch=null;diag(e);$('regps').hidden=false}else if(!pos){$('gps').textContent='暫時抓不到位置，到室外或窗邊試試';$('regps').hidden=false}},{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
 }
 $('regps').onclick=()=>{if(watch!=null){navigator.geolocation.clearWatch(watch);watch=null}$('gps').textContent='正在重新抓位置';navigator.geolocation.getCurrentPosition(gotPos,()=>{},{enableHighAccuracy:true,timeout:15000});gps()};
 async function keepOn(){try{if(!wake||wake.released)wake=await navigator.wakeLock?.request('screen')}catch{}}
