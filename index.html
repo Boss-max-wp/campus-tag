@@ -692,8 +692,11 @@ h2{font-size:26px;font-weight:900;line-height:1.2}
 .code{font-size:30px;font-weight:900;letter-spacing:.06em;text-align:center}
 #qr{display:grid;place-items:center}#qr svg{width:170px;height:170px}
 ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #1d151226;padding:6px 0}
-li b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}li span{flex:none}
+li{display:flex;align-items:center;gap:10px;border-bottom:1px solid #1d151226;padding:6px 0}
+li b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}li span{flex:none}
+.av{flex:none;width:36px;height:36px;border-radius:50%;object-fit:cover;display:grid;place-items:center;background:#ffd23f;color:var(--ink);font-style:normal;font-weight:900}
+.avrow{display:flex;align-items:center;gap:12px}.avrow .av{width:64px;height:64px;font-size:28px}
+.avbtn{flex:1;display:flex;gap:8px}.avbtn button{flex:1;padding:8px 6px}
 /* 遊戲中 */
 #game{max-width:none;padding:0;height:100%;gap:0;background:var(--role)}
 #map{flex:1;min-height:200px;background:#d9d4c8}
@@ -710,6 +713,7 @@ li b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}li span{flex:none
 .pin{display:grid;justify-items:center;transform:translate(-50%,-50%);width:max-content}
 .pin i{width:20px;height:20px;border-radius:50%;background:var(--teal);border:3px solid #fff;box-shadow:0 1px 5px #0008}
 .pin.me i{background:var(--ink)}.pin span{background:#fff;color:var(--ink);font:700 13px/1.3 "Noto Sans TC",sans-serif;padding:1px 7px;border-radius:8px;margin-top:2px;box-shadow:0 1px 4px #0005}
+#map .pin img{width:42px;height:42px;border-radius:50%;object-fit:cover;border:3px solid var(--teal);background:#fff;box-shadow:0 1px 5px #0008}#map .pin.me img{border-color:var(--ink)}
 .pin.old{opacity:.55}
 dialog{border:0;border-radius:22px;background:var(--chalk);color:var(--ink);padding:20px;width:min(92vw,420px)}
 dialog::backdrop{background:#1d1512b8}dialog form{display:grid;gap:12px}
@@ -735,17 +739,19 @@ dialog::backdrop{background:#1d1512b8}dialog form{display:grid;gap:12px}
  <p class="lead">躲一兩分鐘，現身 30 秒，再躲起來。沒現身的時候，鬼只能靠眼睛找。</p>
  <section class="box">
   <label>你的暱稱<input id="name" maxlength="10" autocomplete="nickname" placeholder="例如：阿彰"></label>
+  <div class="avrow"><div class="avbox"></div><div class="avbtn"><button type="button" class="sub avpick">上傳頭貼</button><button type="button" class="sub avno" hidden>不用頭貼</button></div></div>
+  <p class="small">頭貼可以不放，會改用名字的第一個字。</p>
   <button id="mk">開一間房</button>
   <div class="row"><input id="joincode" aria-label="房間代碼" placeholder="房間代碼" maxlength="14" autocapitalize="characters" autocomplete="off"><button id="jn" class="sub">加入</button></div>
   <button id="solo" class="sub">一個人先試玩（不用出門）</button>
  </section>
- <p class="lead small">位置只在現身或跑出範圍時，加密傳給同房的人，不會存下來。請在沒有車的地方玩，跑步時別盯著手機。</p>
+ <p class="lead small">位置只在現身或跑出範圍時，加密傳給同房的人，不會存下來。頭貼也只有同房的人看得到，離開房間就清掉，斷線的話最多留 3 小時。請在沒有車的地方玩，跑步時別盯著手機。</p>
 </main>
 
 <section class="view" id="lobby">
  <h2 style="color:var(--chalk)">等大家加入</h2>
  <div class="box"><div id="qr"></div><div class="code" id="rc"></div><button id="copy">複製邀請連結</button></div>
- <div class="box"><h2 id="pc"></h2><ul id="plist"></ul><p class="small" id="gps"></p><button id="regps" hidden>我改好了，重新抓位置</button></div>
+ <div class="box"><h2 id="pc"></h2><ul id="plist"></ul><div class="avrow"><div class="avbox"></div><div class="avbtn"><button type="button" class="sub avpick">上傳頭貼</button><button type="button" class="sub avno" hidden>不用頭貼</button></div></div><p class="small" id="gps"></p><button id="regps" hidden>我改好了，重新抓位置</button></div>
  <div class="box" id="opts">
   <div class="row">
    <label>一局多久<select id="oDur"><option value="10">10 分鐘</option><option value="15" selected>15 分鐘</option><option value="20">20 分鐘</option><option value="30">30 分鐘</option><option value="45">45 分鐘</option><option value="60">60 分鐘</option></select></label>
@@ -785,6 +791,7 @@ dialog::backdrop{background:#1d1512b8}dialog form{display:grid;gap:12px}
 <dialog id="dCatch"><form method="dialog"><h2>輸入對方手機上的號碼</h2><input id="num" inputmode="numeric" maxlength="3" aria-label="三位數號碼" autocomplete="off"><p id="numerr" class="small"></p><button id="numok" type="button">抓到了</button><button class="sub">取消</button></form></dialog>
 <dialog id="dWho"><form method="dialog"><h2>玩家狀況</h2><ul id="wlist"></ul><button>關閉</button></form></dialog>
 <dialog id="dAsk"><form method="dialog"><h2 id="askt"></h2><button id="asky" value="y">確定</button><button class="sub">取消</button></form></dialog>
+<input type="file" id="avfile" accept="image/*" hidden>
 <div id="toast" role="status" hidden></div>
 <script>/* @preserve
  * Leaflet 1.9.4, a JS library for interactive maps. https://leafletjs.com
@@ -3120,7 +3127,7 @@ const rnd=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n;
 const store={get(k){try{return JSON.parse(localStorage.getItem('tag.'+k))}catch{return null}},set(k,v){try{localStorage.setItem('tag.'+k,JSON.stringify(v))}catch{}}};
 let me=store.get('pid'); if(!me){me=Array.from({length:8},()=>AB[rnd(31)]).join('');store.set('pid',me)}
 let room=null,host=false,net=null,solo=false,S=fresh(),pos=null,watch=null,wake=null,sent=-1,ended=null,map=null,layers=null,ring=null,meMk=null,outAt=0,outSent=false,lastSend=0,wasVis=false,audio=null,lastNext=null,goal=null;
-function fresh(){return{cfg:null,players:{},catches:{},locs:{}}}
+function fresh(){return{cfg:null,players:{},catches:{},locs:{},av:{}}}
 const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return(s/60|0)+':'+String(s%60).padStart(2,'0')};
 const dist=(a,b)=>{const r=Math.PI/180,x=(b.lng-a.lng)*r*Math.cos((a.lat+b.lat)/2*r),y=(b.lat-a.lat)*r;return Math.hypot(x,y)*6371e3};
 const move=(p,ang,m)=>({lat:p.lat+Math.cos(ang)*m/111195,lng:p.lng+Math.sin(ang)*m/(111195*Math.cos(p.lat*Math.PI/180))});
@@ -3130,6 +3137,21 @@ function ask(t){return new Promise(r=>{$('askt').textContent=t;const d=$('dAsk')
 function view(v){for(const e of document.querySelectorAll('.view'))e.classList.toggle('on',e.id===v)}
 function beep(f=700,n=2){try{navigator.vibrate?.([200,100,200])}catch{}if(!audio)return;for(let i=0;i<n;i++){const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+i*.28;o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.16,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.24)}}
 function unlock(){try{audio??=new(window.AudioContext||webkitAudioContext)();audio.resume()}catch{}}
+
+/* ---------- 頭貼：縮成 128px 再傳，沒選就用名字第一個字 ---------- */
+const AVOK=v=>typeof v==='string'&&v.length<4e4&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(v)?v:'';
+let myAv=AVOK(store.get('av'));
+const avOf=id=>id===me?myAv:S.av[id]||'';
+function face(id,name){const v=avOf(id);if(v){const i=new Image;i.className='av';i.alt='';i.src=v;return i}const d=document.createElement('i');d.className='av';d.textContent=[...name][0]||'?';d.setAttribute('aria-hidden','true');return d}
+const pinImg={};function pinFace(id){const v=avOf(id);if(!v)return null;let i=pinImg[id];if(!i||i.src!==v){i=pinImg[id]=new Image;i.alt='';i.src=v}return i}
+function sendAv(n){n.send('a',me,{img:myAv},true)}
+function drawAv(){for(const b of document.querySelectorAll('.avrow')){b.querySelector('.avbox').replaceChildren(face(me,myName()));b.querySelector('.avpick').textContent=myAv?'換一張':'上傳頭貼';b.querySelector('.avno').hidden=!myAv}}
+function setAv(v){myAv=v;store.set('av',v);drawAv();if(net&&!solo)sendAv(net);render()}
+async function shrink(f){
+  const u=URL.createObjectURL(f);try{const i=new Image;i.src=u;await i.decode();const w=i.naturalWidth,h=i.naturalHeight,m=Math.min(w,h),c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,128,128);x.imageSmoothingQuality='high';x.drawImage(i,(w-m)/2,(h-m)*.35,m,m,0,0,128,128);const v=AVOK(c.toDataURL('image/jpeg',.8));if(!v)throw 0;return v}finally{URL.revokeObjectURL(u)}
+}
+$('avfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{setAv(await shrink(f));toast('頭貼換好了')}catch{toast('這張圖讀不到，換一張照片或截圖試試')}};
+for(const b of document.querySelectorAll('.avrow')){b.querySelector('.avpick').onclick=()=>$('avfile').click();b.querySelector('.avno').onclick=()=>{setAv('');toast('改成不用頭貼')}}
 
 /* ---------- 加密連線：房間代碼就是鑰匙，中繼站只看得到亂碼 ---------- */
 async function connect(code){
@@ -3146,7 +3168,7 @@ async function connect(code){
   const n={send(kind,id,o,keep){const t=root+'/'+kind+'/'+id;chain=chain.then(async()=>c.publish(t,Buf(await seal(o,t)),{qos:1,retain:!!keep,properties:{messageExpiryInterval:keep?10800:60}})).catch(()=>{})},
     clear(kind,id){c.publish(root+'/'+kind+'/'+id,'',{qos:1,retain:true})},
     close(){chain.then(()=>c.end(false))}};
-  c.on('connect',()=>{c.subscribe(root+'/#',{qos:1});n.send('p',me,{id:me,name:myName(),online:true},true)});
+  c.on('connect',()=>{c.subscribe(root+'/#',{qos:1});n.send('p',me,{id:me,name:myName(),online:true},true);sendAv(n)});
   c.on('offline',()=>{if(net===n)toast('連線中斷，正在重連')});
   c.on('message',async(t,u)=>{if(!u.length||net!==n)return;try{const[,,kind,id]=t.split('/');recv(kind,id,await open(new Uint8Array(u),t))}catch{}});
   await new Promise((ok,no)=>{const x=setTimeout(()=>{c.end(true);no(Error('timeout'))},10000);c.once('connect',()=>{clearTimeout(x);ok()})});
@@ -3156,7 +3178,8 @@ const loop={send(k,id,o){recv(k,id,o)},clear(){},close(){}};
 const str=(v,n)=>String(v??'').slice(0,n);
 function recv(kind,id,o){
   if(kind==='p'){ if(id===me&&!o.online&&!solo){net.send('p',me,{id:me,name:myName(),online:true},true);return}
-    S.players[id]={id,name:str(o.name,10)||'無名',online:!!o.online,left:!!o.left}; if(o.left)delete S.players[id]; }
+    S.players[id]={id,name:str(o.name,10)||'無名',online:!!o.online,left:!!o.left}; if(o.left){delete S.players[id];delete S.av[id]} }
+  else if(kind==='a'){ if(id===me)return; S.av[id]=AVOK(o.img); }
   else if(kind==='cfg'){ if(S.cfg&&o.round<S.cfg.round)return; const nw=!S.cfg||o.round!==S.cfg.round; S.cfg=o; if(nw){S.locs={};sent=-1;ended=null;outAt=0;outSent=false;lastSend=0;wasVis=false;for(const k in S.catches)if(S.catches[k].round!==o.round)delete S.catches[k]; if(o.phase==='play')begin(); else toLobby()} else if(o.phase==='play'&&o.ended)finish(); }
   else if(kind==='c'){ if(S.cfg&&o.round<S.cfg.round)return; if(S.catches[id]?.round===o.round)return; S.catches[id]=o; if(S.cfg?.phase==='play'&&o.round===S.cfg.round&&now()-o.at<15e3){ if(id===me){beep(220,4);toast(S.cfg.infect?'你被抓了，現在換你當鬼':'你被抓了，出局',6000)} else toast(nm(id)+' 被抓到了') } }
   else if(kind==='l'){ if(S.cfg&&o.round===S.cfg.round&&isFinite(o.lat)&&isFinite(o.lng)){S.locs[id]={lat:+o.lat,lng:+o.lng,at:+o.at,k:o.k,out:!!o.out}; drawPins()} }
@@ -3218,7 +3241,7 @@ $('start').onclick=()=>{
   net.send('cfg','x',{round:now(),phase:'play',at:now(),prep:prepMs(+$('oRad').value),dur:+$('oDur').value*6e4,int:window.TEST_INT||+$('oInt').value*6e4,show:window.TEST_SHOW||+$('oShow').value*1e3,infect:$('oInf').value==='1',rad:+$('oRad').value,c:{lat:pos.lat,lng:pos.lng},roles},true);
 };
 async function quit(){
-  if(!solo&&net){const n=net;if(S.cfg?.phase==='play'&&!ended&&inGame(me)&&!born(me)&&!C(me))n.send('c',me,{round:S.cfg.round,at:now(),by:'',quit:true},true);n.send('p',me,{id:me,left:true,online:false},true);n.close()}
+  if(!solo&&net){const n=net;if(S.cfg?.phase==='play'&&!ended&&inGame(me)&&!born(me)&&!C(me))n.send('c',me,{round:S.cfg.round,at:now(),by:'',quit:true},true);n.send('a',me,{img:''},true);n.send('p',me,{id:me,left:true,online:false},true);n.close()}
   net=null;room=null;solo=false;S=fresh();ended=null;if(watch!=null){navigator.geolocation.clearWatch(watch);watch=null}pos=null;try{wake?.release()}catch{}
   history.replaceState(null,'',location.pathname+location.search);view('home');
 }
@@ -3231,11 +3254,11 @@ function begin(){
   ring=L.circle(S.cfg.c,{radius:S.cfg.rad,color:'#e5412d',weight:4,fillOpacity:.05,interactive:false}).addTo(map);map.fitBounds(ring.getBounds(),{animate:false});
   drawMe();tick();
 }
-const pin=(p,t,cls)=>{const d=document.createElement('div');d.className='pin '+cls;d.append(document.createElement('i'));const s=document.createElement('span');s.textContent=t;d.append(s);return L.marker(p,{icon:L.divIcon({html:d,className:'',iconSize:[0,0]}),interactive:false})};
-function drawMe(){if(!map||!pos)return;if(meMk)meMk.setLatLng(pos);else meMk=pin(pos,'你','me').addTo(map)}
+const pin=(p,t,cls,id)=>{const d=document.createElement('div');d.className='pin '+cls;d.append(pinFace(id)||document.createElement('i'));const s=document.createElement('span');s.textContent=t;d.append(s);return L.marker(p,{icon:L.divIcon({html:d,className:'',iconSize:[0,0]}),interactive:false})};
+function drawMe(){if(!map||!pos)return;if(meMk)meMk.setLatLng(pos);else meMk=pin(pos,'你','me',me).addTo(map)}
 function canSee(){return inGame(me)?(isGhost(me)||!!C(me)):true}
 function phase(t=now()){const c=S.cfg,show=c.show||30e3,per=c.int+show,el=t-T0(),k=el<0?-1:Math.floor(el/per);return{k,show,per,vis:k>=0&&el-k*per<show}}
-function drawPins(){if(!map||!S.cfg?.roles)return;layers.clearLayers();if(!canSee())return;const f=phase(),t=now();for(const id of alive()){const l=S.locs[id];if(!l||id===me)continue;const out=l.out&&t-l.at<12e3;if(!out&&!(f.vis&&l.k===f.k))continue;const s=Math.round((t-l.at)/1000);pin(l,nm(id)+(out?' 出界':'')+(s<8?'':' '+s+' 秒前'),s>15?'old':'').addTo(layers)}}
+function drawPins(){if(!map||!S.cfg?.roles)return;layers.clearLayers();if(!canSee())return;const f=phase(),t=now();for(const id of alive()){const l=S.locs[id];if(!l||id===me)continue;const out=l.out&&t-l.at<12e3;if(!out&&!(f.vis&&l.k===f.k))continue;const s=Math.round((t-l.at)/1000);pin(l,nm(id)+(out?' 出界':'')+(s<8?'':' '+s+' 秒前'),s>15?'old':'',id).addTo(layers)}}
 
 /* ---------- 每秒更新 ---------- */
 function sendLoc(k,out){if(now()-lastSend<2800)return;lastSend=now();net.send('l',me,{round:S.cfg.round,lat:pos.lat,lng:pos.lng,at:now(),k,out})}
@@ -3264,10 +3287,10 @@ function tick(){
 }
 setInterval(tick,window.TEST_TICK||1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&room&&!solo&&watch==null&&!pos)gps();if(!document.hidden&&S.cfg?.phase==='play'&&!ended){keepOn();fresh1();tick()}});
-function list(el,rows){el.replaceChildren(...rows.map(([a,b])=>{const l=document.createElement('li'),x=document.createElement('b'),y=document.createElement('span');x.textContent=a;y.textContent=b;l.append(x,y);return l}))}
+function list(el,rows){el.replaceChildren(...rows.map(([a,b,id])=>{const l=document.createElement('li'),x=document.createElement('b'),y=document.createElement('span');x.textContent=a;y.textContent=b;l.append(face(id,a),x,y);return l}))}
 function render(){
-  const ps=Object.values(S.players).filter(p=>p.online);$('pc').textContent=ps.length+' 人在房間裡';list($('plist'),ps.map(p=>[p.name,p.id===me?'你':'']));
-  if(S.cfg?.roles)list($('wlist'),Object.keys(S.cfg.roles).map(i=>[nm(i),born(i)?'鬼':C(i)?(C(i).quit?'離開了':'被抓'+(S.cfg.infect?'，變鬼':'')):solo||S.players[i]?.online?'逃跑中':'斷線']));
+  const ps=Object.values(S.players).filter(p=>p.online);$('pc').textContent=ps.length+' 人在房間裡';list($('plist'),ps.map(p=>[p.name,p.id===me?'你':'',p.id]));
+  if(S.cfg?.roles)list($('wlist'),Object.keys(S.cfg.roles).map(i=>[nm(i),born(i)?'鬼':C(i)?(C(i).quit?'離開了':'被抓'+(S.cfg.infect?'，變鬼':'')):solo||S.players[i]?.online?'逃跑中':'斷線',i]));
   if(S.cfg?.phase==='play'&&!ended)tick();
 }
 $('catch').onclick=()=>{$('num').value='';$('numerr').textContent='';$('dCatch').showModal();$('num').focus()};
@@ -3285,7 +3308,7 @@ function finish(){
   for(const d of document.querySelectorAll('dialog[open]'))d.close();
   beep(win?880:260,4);const cc=C(me),mine=inGame(me)&&!born(me),time=Math.max(0,(cc?cc.at:end)-T0()),caught=runners().filter(i=>C(i)?.by===me).length;
   $('et').textContent=c.ended&&win?'這局結束':win?'逃跑的人贏了':'鬼贏了';$('es').textContent=win?al.length+' 個人撐到最後':'所有人都被抓到了';
-  list($('rank'),runners().map(i=>[i,C(i)?C(i).at:Infinity]).sort((a,b)=>b[1]-a[1]).map(([i,a])=>[nm(i),a===Infinity?'沒被抓到':mmss(Math.max(0,a-T0()))]));
+  list($('rank'),runners().map(i=>[i,C(i)?C(i).at:Infinity]).sort((a,b)=>b[1]-a[1]).map(([i,a])=>[nm(i),a===Infinity?'沒被抓到':mmss(Math.max(0,a-T0())),i]));
   card(mine?(cc?['被抓了',`我撐了 ${mmss(time)}`,cc.by?`兇手：${nm(cc.by)}`:'自己退出的']:['活下來了',`躲了 ${mmss(time)} 沒被抓`,`${runners().length} 個人剩 ${al.length} 個`]):born(me)?[caught?`抓了 ${caught} 個`:'一個都沒抓到',caught?'這局的鬼是我':'下次換你當鬼',win?`還有 ${al.length} 個跑掉`:'全部抓光']:['鬼抓人','看了一場','下局換我'],!(mine&&!cc));
   $('again').hidden=!(host||solo);view('end');window.scrollTo(0,0);
 }
@@ -3313,7 +3336,7 @@ function soloTick(k,vis){
 }
 
 /* ---------- 啟動 ---------- */
-$('name').value=store.get('name')||'';
+$('name').value=store.get('name')||'';drawAv();$('name').oninput=drawAv;
 const clean=s=>s.toUpperCase().replace(/[^A-Z0-9]/g,'');
 const h=clean(location.hash);if(h.length===10)$('joincode').value=fmt(h);
 $('mk').onclick=()=>enter(null,true);
