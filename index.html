@@ -745,7 +745,7 @@ dialog::backdrop{background:#1d1512b8}dialog form{display:grid;gap:12px}
 <section class="view" id="lobby">
  <h2 style="color:var(--chalk)">等大家加入</h2>
  <div class="box"><div id="qr"></div><div class="code" id="rc"></div><button id="copy">複製邀請連結</button></div>
- <div class="box"><h2 id="pc"></h2><ul id="plist"></ul><p class="small" id="gps"></p></div>
+ <div class="box"><h2 id="pc"></h2><ul id="plist"></ul><p class="small" id="gps"></p><button id="regps" hidden>我改好了，重新抓位置</button></div>
  <div class="box" id="opts">
   <div class="row">
    <label>一局多久<select id="oDur"><option value="10">10 分鐘</option><option value="15" selected>15 分鐘</option><option value="20">20 分鐘</option><option value="30">30 分鐘</option><option value="45">45 分鐘</option><option value="60">60 分鐘</option></select></label>
@@ -3189,19 +3189,26 @@ async function enter(code,asHost){
 function toLobby(){view('lobby');const q=qrcode(0,'M');q.addData(link());q.make();$('qr').innerHTML=q.createSvgTag({scalable:true,margin:2});$('rc').textContent=fmt(room);$('opts').hidden=!host;$('waithost').hidden=host;render()}
 function gotPos(p){pos={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,at:now()};$('gps').textContent='定位好了，誤差約 '+Math.round(pos.acc)+' 公尺';if(S.cfg?.phase==='play')drawMe()}
 const fresh1=()=>{if(!solo&&watch!=null)navigator.geolocation.getCurrentPosition(gotPos,()=>{},{enableHighAccuracy:true,maximumAge:2000,timeout:10000})};
+const UA=navigator.userAgent,IOS=/iPhone|iPad|iPod/.test(UA)||(/Macintosh/.test(UA)&&navigator.maxTouchPoints>1),INAPP=/Line\/|FBAN|FBAV|Instagram/i.test(UA);
+function gpsHelp(){
+  if(INAPP)return '你是從 LINE 或 IG 裡面打開的，這種瀏覽器常常抓不到位置。按右上角「⋯」選「用瀏覽器開啟」，再加入一次。';
+  if(IOS)return '網站允許了，但 iPhone 本身沒開給 Safari。到「設定」→「隱私權與安全性」→「定位服務」：最上面要打開，再往下點「Safari 網站」，選「使用 App 期間」，並打開「精確位置」。改好回來按下面的按鈕。';
+  return '到瀏覽器網址列左邊的圖示 →「權限」→ 允許「位置」，手機的定位（GPS）也要打開。改好按下面的按鈕。';
+}
 function gps(){
   if(watch!=null)return;if(!navigator.geolocation){$('gps').textContent='這支手機不支援定位';return}
-  $('gps').textContent='正在抓你的位置，請按「允許」';
-  watch=navigator.geolocation.watchPosition(gotPos,
-    e=>{$('gps').textContent=e.code===1?'定位被關掉了。到瀏覽器設定允許這個網站使用位置，再重新整理。':'暫時抓不到位置，到室外試試';if(e.code===1){navigator.geolocation.clearWatch(watch);watch=null}},{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
+  $('gps').textContent='正在抓你的位置，跳出詢問請按「允許」';$('regps').hidden=true;
+  watch=navigator.geolocation.watchPosition(p=>{$('regps').hidden=true;gotPos(p)},
+    e=>{if(e.code===1){navigator.geolocation.clearWatch(watch);watch=null;$('gps').textContent=gpsHelp();$('regps').hidden=false}else if(!pos){$('gps').textContent='暫時抓不到位置，到室外或窗邊試試';$('regps').hidden=false}},{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
 }
+$('regps').onclick=()=>{if(watch!=null){navigator.geolocation.clearWatch(watch);watch=null}$('gps').textContent='正在重新抓位置';navigator.geolocation.getCurrentPosition(gotPos,()=>{},{enableHighAccuracy:true,timeout:15000});gps()};
 async function keepOn(){try{if(!wake||wake.released)wake=await navigator.wakeLock?.request('screen')}catch{}}
 function radTip(){const v=+$('oRad').value,m=v>=2000?5:v>=800?3:1;$('radtip').textContent='以你現在站的地方為中心，往外 '+(v>=1000?v/1000+' 公里':v+' 公尺')+'。開始後有 '+m+' 分鐘可以躲。'+(v>=500?'這個範圍會有馬路，約好只能走路、遵守紅綠燈，不能騎車。':'')}
 $('oRad').onchange=radTip;radTip();
 $('start').onclick=()=>{
   const ids=Object.values(S.players).filter(p=>p.online).map(p=>p.id),g=+$('oGh').value;
   if(ids.length<2)return toast('至少要 2 個人才能開始');if(g>=ids.length)return toast('鬼太多了，至少留一個人逃');
-  if(!pos||now()-pos.at>300e3)return toast('還沒抓到你的位置，先允許定位');
+  if(!pos||now()-pos.at>300e3){$('gps').scrollIntoView({block:'center'});return toast('房主要先抓到位置，看上面的說明');}
   for(let i=ids.length-1;i>0;i--){const j=rnd(i+1);[ids[i],ids[j]]=[ids[j],ids[i]]}
   const codes=new Set;while(codes.size<ids.length)codes.add(String(100+rnd(900)));const cs=[...codes],roles={};
   ids.forEach((id,i)=>roles[id]={name:S.players[id].name,ghost:i<g,code:cs[i]});
@@ -3253,7 +3260,7 @@ function tick(){
   $('catch').hidden=!g||prep||solo;drawPins();
 }
 setInterval(tick,window.TEST_TICK||1000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.cfg?.phase==='play'&&!ended){keepOn();fresh1();tick()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&room&&!solo&&watch==null&&!pos)gps();if(!document.hidden&&S.cfg?.phase==='play'&&!ended){keepOn();fresh1();tick()}});
 function list(el,rows){el.replaceChildren(...rows.map(([a,b])=>{const l=document.createElement('li'),x=document.createElement('b'),y=document.createElement('span');x.textContent=a;y.textContent=b;l.append(x,y);return l}))}
 function render(){
   const ps=Object.values(S.players).filter(p=>p.online);$('pc').textContent=ps.length+' 人在房間裡';list($('plist'),ps.map(p=>[p.name,p.id===me?'你':'']));
