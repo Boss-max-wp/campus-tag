@@ -49,7 +49,7 @@ input{width:100%;height:54px;padding:0 14px;border:1.5px solid var(--edge);borde
 .p i{grid-row:1/3;width:42px;height:42px;border-radius:50%;background:var(--c);color:#111;display:grid;place-items:center;font-style:normal;font-weight:900}
 .p b{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3}.p span{font-size:15px;color:var(--dim);line-height:1.3}.p strong{color:var(--ink)}
 .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.g3 .b{padding:4px}
-#mute[aria-pressed=true]{background:var(--ink);color:var(--bg)}#clip.rec{background:#c3121e;color:#fff}#end{color:var(--stop)}
+#mute[aria-pressed=true]{background:var(--ink);color:var(--bg)}#end{color:var(--stop)}
 .mk{width:38px;height:38px;border-radius:50%;background:var(--c);border:3px solid #fff;box-shadow:0 2px 6px #0006;display:grid;place-items:center;color:#111;font-weight:900;font-size:16px}.mk.old{opacity:.45}
 .maplibregl-popup-content{color:#1b2126;font:600 15px/1.4 inherit;border-radius:12px;padding:12px 16px}
 #toast{position:fixed;z-index:2000;left:50%;top:calc(76px + env(safe-area-inset-top));transform:translateX(-50%);width:max-content;max-width:90vw;background:#1b2126;color:#fff;font-weight:700;padding:10px 16px;border-radius:12px;box-shadow:var(--sh)}
@@ -77,7 +77,7 @@ dialog{margin:auto;border:0;border-radius:18px;background:var(--bg);color:var(--
    <div id="tools"><button class="rd" id="follow" hidden aria-label="回到我的位置"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button><button class="rd" id="north" aria-label="切換車頭朝上或北方朝上"><svg viewBox="0 0 24 24"><path d="M12 3l5 9H7z" fill="#d9202b" stroke="#d9202b"/><path d="M12 21l5-9H7z"/></svg></button><button class="rd" id="dn" aria-label="切換白天或夜晚地圖"><svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg></button></div></div>
   <section id="dash"><div id="peers"></div>
    <div class="g3" id="quick"><button class="b" data-q="0">等我一下</button><button class="b" data-q="1">我要加油</button><button class="b" data-q="2">靠邊停</button></div>
-   <div class="g3" id="ctl"><button class="b" id="mute" aria-pressed="false">麥克風開</button><button class="b" id="clip">錄一段話</button><button class="b" id="end">結束</button></div><p id="attr">地圖 <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>、OpenMapTiles、OpenFreeMap</p></section>
+   <div class="g3" id="ctl"><button class="b" id="mute" aria-pressed="false">麥克風開</button><button class="b" id="end">結束</button></div><p id="attr">地圖 <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>、OpenMapTiles、OpenFreeMap</p></section>
  </div>
 </main>
 <div id="toast" role="status" hidden></div>
@@ -170,7 +170,7 @@ const AB='ABCDEFGHJKMNPQRSTUVWXYZ23456789',QUICK=['等我一下','我要加油',
 const rs=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>AB[x%31]).join('');
 const store={get(k){try{return localStorage.getItem('ride.'+k)||''}catch{return''}},set(k,v){try{localStorage.setItem('ride.'+k,v)}catch{}}};
 const me=rs(10);              // 每次開頁都換新身分，不留可追蹤的代號
-let mode=null,net=null,room='',pos=null,watch=null,wake=null,mic=null,muted=false,audio=null,map,meMk,follow=true,peers={},timers=[],demoT=null,rec=null,gpsAt=0;
+let mode=null,net=null,room='',pos=null,watch=null,wake=null,mic=null,muted=false,audio=null,map,meMk,follow=true,peers={},timers=[],demoT=null,gpsAt=0;
 
 /* ---------- 計算 ---------- */
 const R=Math.PI/180;
@@ -293,17 +293,16 @@ function drawMe(){
 function drawPeers(){
   const box=$('peers'),l=Object.values(peers);box.hidden=mode==='solo';
   if(!l.length){const d=document.createElement('p');d.className='note';d.textContent='還沒有人加入，按左上角把連結傳給朋友。';box.replaceChildren(d);return}
-  let needClip=false;
   box.replaceChildren(...l.map(p=>{
     const old=mode!=='demo'&&now()-p.at>20e3,e=document.createElement('div');e.className='p';e.style.setProperty('--c',p.col);
     const f=document.createElement('i');f.textContent=[...p.name][0]||'?';const b=document.createElement('b');b.textContent=p.name;const s=document.createElement('strong');s.textContent=p.pos&&pos?(dist(pos,p.pos)<30?'在旁邊':say_m(dist(pos,p.pos))):'等待位置';
-    const v=document.createElement('span');v.textContent=' '+(old?'斷線中':p.voice==='on'?(p.mute?'對方靜音':'通話中'):p.voice==='bad'?'改用錄音':'接通中');
-    if(!old&&p.voice==='bad')needClip=true;const w=document.createElement('span');w.append(s,v);e.append(f,b,w);
+    const v=document.createElement('span');v.textContent=' '+(old?'斷線中':p.voice==='on'?voiceText(p):p.voice==='bad'?'通話接不通，重試中':'接通中');
+    const w=document.createElement('span');w.append(s,v);e.append(f,b,w);
     if(map&&p.pos){if(!p.mk){const i=document.createElement('div');i.className='mk';i.style.setProperty('--c',p.col);i.textContent=[...p.name][0]||'?';p.mk=new maplibregl.Marker({element:i}).setLngLat([p.pos.lng,p.pos.lat]).addTo(map)}
       p.mk.setLngLat([p.pos.lng,p.pos.lat]);p.mk.getElement().classList.toggle('old',old)}
     return e}));
-  $('clip').classList.toggle('main',needClip);
 }
+const voiceText=p=>p.el?.paused?'點一下畫面開聲音':p.mute?'對方麥克風沒開':p.hear===false?'聽不到對方，重接中':(mic&&!muted&&p.hearsMe===false)?'對方聽不到你，重接中':'通話中';
 function checkGap(){for(const p of Object.values(peers)){if(!p.pos||now()-p.at>20e3)continue;const d=dist(pos,p.pos);
   if(d>500&&!p.gap){if(++p.gapN>=3){p.gap=true;const b=pos.hdg==null?null:adiff(brg(pos,p.pos),pos.hdg);say(`${p.name}${b==null?'':b>90?'在你後面':'在你前面'}，距離 ${say_m(d)}`)}}
   else if(d<350){p.gap=false;p.gapN=0}else if(d<=500)p.gapN=0}}
@@ -320,13 +319,13 @@ async function connect(code){
   const c=mqtt.connect(BROKERS[AB.indexOf(code[0])%BROKERS.length],{protocolVersion:window.TEST_BROKERS?4:5,clientId:'bq-'+me+rs(6),clean:true,keepalive:20,reconnectPeriod:2000,connectTimeout:8000,queueQoSZero:false});
   let chain=Promise.resolve();
   const n={send(k,id,o,qos=1){const t=root+'/'+k+'/'+id;if(!c.connected&&k==='l')return;chain=chain.then(async()=>{c.publish(t,Buf(await seal(o,t)),{qos,properties:{messageExpiryInterval:30}})}).catch(()=>{})},close(){chain.then(()=>c.end(false))}};
-  c.on('connect',()=>{for(const k of ['l','q','c','x'])c.subscribe(root+'/'+k+'/+',{qos:1});c.subscribe(root+'/r/'+me,{qos:1});if(net===n)beat()});
+  c.on('connect',()=>{for(const k of ['l','q','x'])c.subscribe(root+'/'+k+'/+',{qos:1});c.subscribe(root+'/r/'+me,{qos:1});if(net===n)beat()});
   c.on('offline',()=>{if(net===n)toast('網路斷了，正在重連')});
   c.on('message',async(t,u)=>{if(net!==n||!u.length)return;try{const[,,k,id]=t.split('/');const o=await open(new Uint8Array(u),t);if(net===n)recv(k,id,o)}catch{}});
   await new Promise((ok,no)=>{const x=setTimeout(()=>{c.end(true);no(Error('timeout'))},12000);c.once('connect',()=>{clearTimeout(x);ok()})});
   return n;
 }
-function beat(){net?.send('l',me,{n:myName(),p:pos?[+pos.lat.toFixed(6),+pos.lng.toFixed(6)]:null,m:muted||!mic},0)}
+function beat(){net?.send('l',me,{n:myName(),p:pos?[+pos.lat.toFixed(6),+pos.lng.toFixed(6)]:null,m:muted||!mic||!!track()?.muted,h:Object.fromEntries(Object.values(peers).filter(p=>p.voice==='on'&&p.hear!=null).map(p=>[p.id,p.hear]))},0)}
 function peer(id,name){
   let p=peers[id];if(p||Object.keys(peers).length>=5)return p;
   p=peers[id]={id,name:String(name||'朋友').slice(0,10),col:COL[Object.keys(peers).length%6],at:now(),pos:null,voice:'try',tries:0,gapN:0};
@@ -337,22 +336,32 @@ function recv(k,id,o){
   if(id===me||!/^[A-Z0-9]{10}$/.test(id))return;
   if(k==='x'){drop(id,true);return}
   const p=peer(id,o.n);if(!p)return;const back=now()-p.at>20e3;p.at=now();
-  if(k==='l'){if(Array.isArray(o.p)&&isFinite(o.p[0])&&isFinite(o.p[1]))p.pos={lat:+o.p[0],lng:+o.p[1]};p.mute=!!o.m;if(back&&p.voice!=='on'&&me<id){p.tries=0;call(p)}drawPeers()}
+  if(k==='l'){if(Array.isArray(o.p)&&isFinite(o.p[0])&&isFinite(o.p[1]))p.pos={lat:+o.p[0],lng:+o.p[1]};p.mute=!!o.m;p.hearsMe=o.h?.[me];if(back&&p.voice!=='on'&&me<id){p.tries=0;call(p)}drawPeers()}
   else if(k==='q'&&QUICK[o.i]){beep(660,2);toast(p.name+'：'+QUICK[o.i],6000);say(p.name+'說，'+QUICK[o.i])}
-  else if(k==='c')playClip(p,o);
 }
-function drop(id,bye){const p=peers[id];if(!p)return;clearTimeout(p.tm);p.pc?.close();p.el?.remove();p.mk?.remove();delete peers[id];if(bye)say(p.name+'離開了');drawPeers()}
+function drop(id,bye){const p=peers[id];if(!p)return;clearTimeout(p.tm);p.pc?.close();if(p.el){p.el.pause();p.el.srcObject=null;p.el.used=false}p.mk?.remove();delete peers[id];if(bye)say(p.name+'離開了');drawPeers()}
 
 /* ---------- 通話：手機對手機直接連 ---------- */
+// iPhone 只准「按下按鈕當下」啟動的喇叭出聲，所以先開好 5 個備用，有人加入再接上他的聲音
+const SILENT='data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==',pool=[];
+function primeAudio(){while(pool.length<5){const e=document.createElement('audio');e.playsInline=true;e.setAttribute('playsinline','');document.body.append(e);pool.push(e)}for(const e of pool)if(!e.srcObject){e.src=SILENT;e.play().catch(()=>{})}}
+function session(t){try{if(navigator.audioSession)navigator.audioSession.type=t}catch{}}
+const playEl=p=>p.el?.play().catch(()=>toast('點一下畫面，才會播出對方的聲音'));
+// 每 3 秒確認真的有收到對方的聲音，沒有就自動重接
+async function checkVoice(){for(const p of Object.values(peers)){if(p.voice!=='on'||!p.pc?.getStats)continue;const pc=p.pc;let n=0;try{(await pc.getStats()).forEach(s=>{if(s.type==='inbound-rtp'&&(s.kind||s.mediaType)==='audio')n+=s.packetsReceived||0})}catch{continue}
+  if(p.pc!==pc)continue;if(p.el?.paused)p.el.play().catch(()=>{});
+  p.miss=n>(p.cnt||0)?0:(p.miss||0)+1;p.cnt=n;p.hear=p.miss<2&&!p.el?.paused;
+  if(p.miss>=3&&!p.mute&&now()-p.at<20e3&&now()-(p.fixAt||0)>20e3){p.fixAt=now();p.miss=0;if(me<p.id)call(p);else net?.send('r',p.id,{f:me,n:myName(),t:'again'})}}
+  const t=track();if(mode==='group'&&mic&&(!t||t.readyState==='ended'))getMic();drawMute()}
 function mkpc(p){
-  p.pc?.close();const pc=p.pc=new RTCPeerConnection({iceServers:window.TEST_BROKERS?[]:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}]});p.voice='try';
-  pc.ontrack=e=>{p.el??=document.body.appendChild(Object.assign(document.createElement('audio'),{autoplay:true,playsInline:true}));p.el.srcObject=new MediaStream([e.track]);p.el.play().catch(()=>toast('點一下畫面，才會播出對方的聲音'))};
+  p.pc?.close();const pc=p.pc=new RTCPeerConnection({iceServers:window.TEST_BROKERS?[]:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}]});p.voice='try';p.cnt=0;p.miss=0;p.hear=undefined;
+  pc.ontrack=e=>{if(!p.el){primeAudio();p.el=pool.find(x=>!x.used)||pool[0];p.el.used=true;p.el.autoplay=true}p.el.removeAttribute('src');p.el.srcObject=new MediaStream([e.track]);playEl(p)};
   pc.onconnectionstatechange=()=>{if(p.pc!==pc)return;const s=pc.connectionState;if(s==='connected'){p.voice='on';p.tries=0;clearTimeout(p.tm);p.told=false}else if(s==='failed')retry(p);else if(s==='disconnected'){clearTimeout(p.tm);p.tm=setTimeout(()=>{if(p.pc===pc&&pc.connectionState!=='connected')retry(p)},6000)}drawPeers()};
   clearTimeout(p.tm);p.tm=setTimeout(()=>{if(p.pc===pc&&pc.connectionState!=='connected')retry(p)},18000);return pc;
 }
 function retry(p){
   if(!peers[p.id])return;p.tries++;
-  if(p.tries>=3){p.voice='bad';if(!p.told){p.told=true;say(`和${p.name}的通話接不通，請改用錄一段話`)}}else p.voice='try';
+  if(p.tries>=3){p.voice='bad';if(!p.told){p.told=true;say(`和${p.name}的通話接不通，會繼續重試`)}}else p.voice='try';
   drawPeers();clearTimeout(p.tm);if(me<p.id)p.tm=setTimeout(()=>{if(peers[p.id]&&now()-p.at<20e3)call(p)},p.tries>=3?30000:1500);
 }
 const gathered=pc=>new Promise(r=>{if(pc.iceGatheringState==='complete')return r();const t=setTimeout(r,3000);pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);r()}})});
@@ -360,23 +369,16 @@ const track=()=>mic?.getAudioTracks()[0]||null;
 async function call(p){try{const pc=mkpc(p);p.callId=rs(6);const id=p.callId,t=pc.addTransceiver('audio',{direction:'sendrecv'});await t.sender.replaceTrack(track());await pc.setLocalDescription(await pc.createOffer());await gathered(pc);if(p.pc===pc)net?.send('r',p.id,{f:me,n:myName(),c:id,s:pc.localDescription.sdp,t:'offer'})}catch{retry(p)}}
 async function signal(p,o){try{p.at=now();
   if(o.t==='offer'){const pc=mkpc(p);await pc.setRemoteDescription({type:'offer',sdp:o.s});const t=pc.getTransceivers()[0];t.direction='sendrecv';await t.sender.replaceTrack(track());await pc.setLocalDescription(await pc.createAnswer());await gathered(pc);if(p.pc===pc)net?.send('r',p.id,{f:me,n:myName(),c:o.c,s:pc.localDescription.sdp,t:'answer'})}
+  else if(o.t==='again'){if(me<p.id)call(p)}
   else if(o.t==='answer'&&o.c===p.callId&&p.pc?.signalingState==='have-local-offer')await p.pc.setRemoteDescription({type:'answer',sdp:o.s})}catch{}}
-async function getMic(){try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});if(!mode){mic.getTracks().forEach(t=>t.stop());mic=null;return}muted=false;for(const p of Object.values(peers))for(const t of p.pc?.getTransceivers()||[])await t.sender.replaceTrack(track());beat()}catch{mic=null;toast('麥克風沒有開，你聽得到對方，但對方聽不到你',7000)}drawMute()}
-function drawMute(){const b=$('mute');b.setAttribute('aria-pressed',String(muted||!mic));b.textContent=!mic?'打開麥克風':muted?'已靜音':'麥克風開'}
-
-/* ---------- 錄一段話：直接通話接不通時的備案 ---------- */
-function clip(){
-  if(rec){rec.stop();return}if(!mic){getMic();return}
-  if(!window.MediaRecorder){toast('這支手機不支援錄音');return}
-  const mt=['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(m=>MediaRecorder.isTypeSupported(m)),parts=[];
-  const s=new MediaStream([track().clone()]);s.getTracks()[0].enabled=true;
-  try{rec=new MediaRecorder(s,{...(mt&&{mimeType:mt}),audioBitsPerSecond:24000})}catch{toast('錄音打不開');return}
-  const r=rec,x=setTimeout(()=>r.state!=='inactive'&&r.stop(),10000);$('clip').classList.add('rec');$('clip').textContent='按一下送出';
-  r.ondataavailable=e=>e.data.size&&parts.push(e.data);
-  r.onstop=async()=>{clearTimeout(x);rec=null;s.getTracks().forEach(t=>t.stop());$('clip').classList.remove('rec');$('clip').textContent='錄一段話';if(!net)return;const u=new Uint8Array(await new Blob(parts).arrayBuffer());if(!u.length||u.length>2e5)return;let b='';for(let i=0;i<u.length;i+=8192)b+=String.fromCharCode(...u.subarray(i,i+8192));net?.send('c',me,{n:myName(),m:(r.mimeType||mt||'').split(';')[0],d:btoa(b)});toast('送出了')};
-  r.start();
-}
-function playClip(p,o){if(!/^audio\/(mp4|webm|ogg)$/.test(o.m)||typeof o.d!=='string'||o.d.length>3e5)return;const u=URL.createObjectURL(new Blob([Uint8Array.from(atob(o.d),c=>c.charCodeAt(0))],{type:o.m})),a=new Audio(u);window.CLIPS=(window.CLIPS||0)+1;toast(p.name+' 傳來一段話');beep(660,1);a.onended=a.onerror=()=>URL.revokeObjectURL(u);a.play().catch(()=>toast('這段錄音播不出來'))}
+let micBusy=null;
+function getMic(){return micBusy??=(async()=>{const old=mic;try{
+    session('play-and-record');const m=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+    if(!mode&&!busy){m.getTracks().forEach(t=>t.stop());return}
+    old?.getTracks().forEach(t=>t.stop());mic=m;track().enabled=!muted;for(const e of ['mute','unmute','ended'])track().addEventListener(e,()=>{drawMute();beat()});
+    for(const p of Object.values(peers)){for(const t of p.pc?.getTransceivers()||[])await t.sender.replaceTrack(track());p.el?.play().catch(()=>{})}beat();
+  }catch{mic=null;toast('麥克風沒有開，對方聽不到你。請按「打開麥克風」並選允許；沒跳出詢問，就到 Safari 網址列的網站設定打開麥克風',10000)}finally{micBusy=null;drawMute()}})()}
+function drawMute(){const b=$('mute');b.setAttribute('aria-pressed',String(muted||!mic));b.classList.toggle('main',!mic);b.textContent=!mic?'打開麥克風':muted?'已靜音':track()?.muted?'麥克風被占用':'麥克風開'}
 
 /* ---------- 開始與結束 ---------- */
 const myName=()=>$('name').value.trim().slice(0,10)||'騎士';
@@ -384,7 +386,7 @@ const view=v=>{for(const e of document.querySelectorAll('.view'))e.classList.tog
 const clean=s=>s.toUpperCase().replace(/[^A-Z0-9]/g,'');
 function enter(m){mode=m;pos=null;follow=true;$('follow').hidden=true;view('ride');initMap();
   $('share').textContent=m==='group'?`邀請 ${room.slice(0,4)} ${room.slice(4)}`:m==='demo'?'模擬中':'自己騎';
-  $('quick').hidden=m!=='group';$('mute').hidden=$('clip').hidden=m!=='group';$('ctl').style.gridTemplateColumns=m==='group'?'':'1fr';
+  $('quick').hidden=m!=='group';$('mute').hidden=m!=='group';$('ctl').style.gridTemplateColumns=m==='group'?'1fr 1fr':'1fr';
   $('spd').textContent='0';$('ban').hidden=true;$('sp').className='';autoNight();$('gps').textContent='等待定位';
   drawMute();drawPeers();lock();
   timers=[setInterval(autoNight,60e3),setInterval(()=>{drawPeers();if(mode!=='demo'&&gpsAt&&now()-gpsAt>12e3){$('gps').textContent='定位中斷，暫不提醒';$('ban').hidden=true;$('sp').className=''}},1000)];
@@ -392,16 +394,16 @@ function enter(m){mode=m;pos=null;follow=true;$('follow').hidden=true;view('ride
 let busy=false;
 async function group(code){
   if(!window.TEST_BROKERS&&location.protocol!=='https:'||!window.isSecureContext||!crypto.subtle){toast('這裡是檔案預覽，不能連線。請用正式網址打開再開車隊',8000);return}
-  if(busy)return;busy=true;unlock();say('準備好了');store.set('name',$('name').value.trim());toast('連線中',12000);room=code;
-  try{const n=await connect(code);muted=false;$('toast').hidden=true;net=n;enter('group');startGps();history.replaceState(null,'','#'+code);beat();timers.push(setInterval(beat,2000));getMic()}
-  catch{toast('連不上車隊，確認網路後再試一次；還是不行就重新開一個車隊',7000)}
+  if(busy)return;busy=true;unlock();primeAudio();muted=false;const mp=getMic();store.set('name',$('name').value.trim());toast('連線中',12000);room=code;
+  try{const n=await connect(code);await Promise.race([mp,new Promise(r=>setTimeout(r,25000))]);primeAudio();$('toast').hidden=true;net=n;enter('group');startGps();history.replaceState(null,'','#'+code);beat();timers.push(setInterval(beat,2000),setInterval(checkVoice,3000));say('準備好了')}
+  catch{mic?.getTracks().forEach(t=>t.stop());mic=null;toast('連不上車隊，確認網路後再試一次；還是不行就重新開一個車隊',7000)}
   busy=false;
 }
-function stop(){net?.send('x',me,{});const n=net;net=null;n?.close();rec?.stop();stopGps();clearInterval(demoT);timers.forEach(clearInterval);mic?.getTracks().forEach(t=>t.stop());mic=null;for(const id in peers)drop(id);wake?.release?.().catch(()=>{});wake=null;mode=null;meMk?.remove();meMk=null;pos=null;gpsAt=0;window.speechSynthesis?.cancel();history.replaceState(null,'',location.pathname+location.search);view('home')}
+function stop(){net?.send('x',me,{});const n=net;net=null;session('auto');n?.close();stopGps();clearInterval(demoT);timers.forEach(clearInterval);mic?.getTracks().forEach(t=>t.stop());mic=null;for(const id in peers)drop(id);wake?.release?.().catch(()=>{});wake=null;mode=null;meMk?.remove();meMk=null;pos=null;gpsAt=0;window.speechSynthesis?.cancel();history.replaceState(null,'',location.pathname+location.search);view('home')}
 $('create').onclick=()=>group(rs(8));
 $('join').onclick=()=>{const c=clean($('code').value);if(c.length!==8||[...c].some(x=>!AB.includes(x))){toast('代碼是 8 個英文或數字，再確認一次');return}group(c)};
 $('code').onkeydown=e=>{if(e.key==='Enter')$('join').click()};
-$('solo').onclick=()=>{unlock();say('開始偵測測速');enter('solo');startGps()};
+$('solo').onclick=()=>{session('playback');unlock();say('開始偵測測速');enter('solo');startGps()};
 // 模擬：沿台中建成路往南，經過真實測速點
 const ROUTE=[[120.69437,24.14276],[120.6945,24.14251],[120.695,24.14189],[120.69544,24.14132],[120.69586,24.14082],[120.69644,24.14009],[120.69648,24.14001],[120.69654,24.13985],[120.69652,24.13716],[120.6965,24.13629],[120.69647,24.13604],[120.69642,24.13572],[120.6963,24.1354],[120.69611,24.13501],[120.69587,24.13465],[120.6956,24.13433],[120.69528,24.13403],[120.69499,24.1338],[120.6946,24.13357],[120.69377,24.1332],[120.69275,24.13278],[120.69024,24.13173],[120.68831,24.13091]].map(p=>({lng:p[0],lat:p[1]}));
 function along(m){for(let i=1;i<ROUTE.length;i++){const a=ROUTE[i-1],b=ROUTE[i],d=dist(a,b);if(m<=d||i===ROUTE.length-1){const t=Math.max(0,Math.min(1,m/d));return{lat:a.lat+(b.lat-a.lat)*t,lng:a.lng+(b.lng-a.lng)*t,h:brg(a,b)}}m-=d}}
@@ -416,10 +418,9 @@ $('north').onclick=()=>{northUp=!northUp;follow=true;$('follow').hidden=true;loo
 $('dn').onclick=()=>{nightPick=!night;autoNight()};
 autoNight();
 $('mute').onclick=()=>{if(!mic){getMic();return}muted=!muted;track().enabled=!muted;drawMute();beat()};
-$('clip').onclick=clip;
 for(const b of document.querySelectorAll('[data-q]'))b.onclick=()=>{net?.send('q',me,{n:myName(),i:+b.dataset.q});toast('已告訴大家：'+QUICK[b.dataset.q])};
 $('end').onclick=()=>{const d=$('dEnd');if(mode!=='group'){stop();return}d.returnValue='';d.showModal();d.onclose=()=>{if(d.returnValue==='y')stop()}};
-document.addEventListener('visibilitychange',()=>{if(document.hidden||!mode)return;lock();if(mode!=='demo')startGps();audio?.resume?.();for(const p of Object.values(peers))p.el?.play().catch(()=>{})});
+document.addEventListener('visibilitychange',()=>{if(document.hidden||!mode)return;lock();if(mode!=='demo')startGps();audio?.resume?.();for(const p of Object.values(peers))p.el?.play().catch(()=>{});if(mode==='group'&&mic&&(track()?.muted||track()?.readyState==='ended'))setTimeout(()=>{if(track()?.muted||track()?.readyState==='ended')getMic()},1200)});
 document.addEventListener('click',()=>{for(const p of Object.values(peers))if(p.el?.paused)p.el.play().catch(()=>{})});
 addEventListener('pagehide',()=>net?.send('x',me,{}));
 $('name').value=store.get('name');
