@@ -67,7 +67,7 @@ dialog{margin:auto;border:0;border-radius:18px;background:var(--bg);color:var(--
  <div class="sec note"><p><b>出發前設定好，騎車時不要操作手機。</b>手機要固定在車架上，畫面保持開著；切到別的 App 或鎖螢幕，定位和提醒會停。</p><p id="datan"></p><p>點位來自警政署與各縣市公開資料，可能有缺漏，實際以現場標誌為準。</p></div>
 </main>
 <main id="ride" class="view">
- <div id="map"></div><p id="nomap" hidden>地圖載入不到。如果你是在檔案預覽裡看，這是正常的，放上網路後就會出現；測速和其他功能照常。</p>
+ <div id="map"></div><p id="nomap" hidden>地圖還沒載入，請確認網路。測速提醒照常運作。</p>
  <div id="head">
   <div id="ban" hidden><div id="sign"></div><div id="cam"><div id="camd"></div><div id="cama"></div></div></div>
   <div id="pills"><button class="pill" id="share"></button><span class="pill" id="gps" role="status">等待定位</span></div>
@@ -252,7 +252,7 @@ async function lock(){try{if(mode&&!document.hidden)wake=await navigator.wakeLoc
 
 /* ---------- 地圖：淺色街道圖，車頭朝上；晚上自動換深色 ---------- */
 const DAY={bg:'#eef0f1',res:'#e9ecee',green:'#c3e6c5',wood:'#b2dcb8',water:'#9bd3ea',sch:'#e6ebf3',hosp:'#fbe3e3',bld:'#dfe3e7',bldl:'#cfd5da',minor:'#ffffff',minorC:'#d3d9df',major:'#ffffff',majorC:'#bcc6cf',trunk:'#fde08c',trunkC:'#e6b84a',mot:'#f9c25c',motC:'#d9952e',rail:'#b6bec6',txt:'#3b4650',halo:'#ffffff',road:'#4a5661',poi:'#5d6a76',wtxt:'#28718f'};
-const NIGHT={bg:'#212932',res:'#242d36',green:'#23413a',wood:'#214039',water:'#12283a',sch:'#29343f',hosp:'#3a2f38',bld:'#2c3640',bldl:'#37424d',minor:'#3c4854',minorC:'#1b2229',major:'#4d5b69',majorC:'#1b2229',trunk:'#7d6a3c',trunkC:'#1b2229',mot:'#94743a',motC:'#1b2229',rail:'#46525e',txt:'#e6ecf1',halo:'#1a2129',road:'#d5dde4',poi:'#a9b6c2',wtxt:'#7fb6d1'};
+const NIGHT={bg:'#212932',res:'#242d36',green:'#23413a',wood:'#214039',water:'#12283a',sch:'#29343f',hosp:'#3a2f38',bld:'#2c3640',bldl:'#37424d',minor:'#53626f',minorC:'#1b2229',major:'#6b7c8b',majorC:'#1b2229',trunk:'#a88a45',trunkC:'#1b2229',mot:'#bd8f3f',motC:'#1b2229',rail:'#46525e',txt:'#e6ecf1',halo:'#1a2129',road:'#d5dde4',poi:'#a9b6c2',wtxt:'#7fb6d1'};
 function tint(l,c){const i=l.id,o={},cas=/casing/.test(i)?'C':'';
   if(l.type==='background')o['background-color']=c.bg;
   else if(l.type==='fill'){o['fill-color']=/water/.test(i)?c.water:/wood/.test(i)?c.wood:/park|grass|pitch|track|cemetery/.test(i)?c.green:/school/.test(i)?c.sch:/hospital/.test(i)?c.hosp:i==='building'?c.bld:/residential/.test(i)?c.res:c.bg;if(i==='building')o['fill-outline-color']=c.bldl;if(i==='park')o['fill-outline-color']=c.green}
@@ -295,7 +295,7 @@ function drawPeers(){
   if(!l.length){const d=document.createElement('p');d.className='note';d.textContent='還沒有人加入，按左上角把連結傳給朋友。';box.replaceChildren(d);return}
   let needClip=false;
   box.replaceChildren(...l.map(p=>{
-    const old=now()-p.at>20e3,e=document.createElement('div');e.className='p';e.style.setProperty('--c',p.col);
+    const old=mode!=='demo'&&now()-p.at>20e3,e=document.createElement('div');e.className='p';e.style.setProperty('--c',p.col);
     const f=document.createElement('i');f.textContent=[...p.name][0]||'?';const b=document.createElement('b');b.textContent=p.name;const s=document.createElement('strong');s.textContent=p.pos&&pos?(dist(pos,p.pos)<30?'在旁邊':say_m(dist(pos,p.pos))):'等待位置';
     const v=document.createElement('span');v.textContent=' '+(old?'斷線中':p.voice==='on'?(p.mute?'對方靜音':'通話中'):p.voice==='bad'?'改用錄音':'接通中');
     if(!old&&p.voice==='bad')needClip=true;const w=document.createElement('span');w.append(s,v);e.append(f,b,w);
@@ -361,7 +361,7 @@ async function call(p){try{const pc=mkpc(p);p.callId=rs(6);const id=p.callId,t=p
 async function signal(p,o){try{p.at=now();
   if(o.t==='offer'){const pc=mkpc(p);await pc.setRemoteDescription({type:'offer',sdp:o.s});const t=pc.getTransceivers()[0];t.direction='sendrecv';await t.sender.replaceTrack(track());await pc.setLocalDescription(await pc.createAnswer());await gathered(pc);if(p.pc===pc)net?.send('r',p.id,{f:me,n:myName(),c:o.c,s:pc.localDescription.sdp,t:'answer'})}
   else if(o.t==='answer'&&o.c===p.callId&&p.pc?.signalingState==='have-local-offer')await p.pc.setRemoteDescription({type:'answer',sdp:o.s})}catch{}}
-async function getMic(){try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});if(!mode){mic.getTracks().forEach(t=>t.stop());mic=null;return}muted=false;for(const p of Object.values(peers))for(const t of p.pc?.getTransceivers()||[])await t.sender.replaceTrack(track())}catch{mic=null;toast('麥克風沒有開，你聽得到對方，但對方聽不到你',7000)}drawMute()}
+async function getMic(){try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});if(!mode){mic.getTracks().forEach(t=>t.stop());mic=null;return}muted=false;for(const p of Object.values(peers))for(const t of p.pc?.getTransceivers()||[])await t.sender.replaceTrack(track());beat()}catch{mic=null;toast('麥克風沒有開，你聽得到對方，但對方聽不到你',7000)}drawMute()}
 function drawMute(){const b=$('mute');b.setAttribute('aria-pressed',String(muted||!mic));b.textContent=!mic?'打開麥克風':muted?'已靜音':'麥克風開'}
 
 /* ---------- 錄一段話：直接通話接不通時的備案 ---------- */
@@ -393,9 +393,8 @@ let busy=false;
 async function group(code){
   if(!window.TEST_BROKERS&&location.protocol!=='https:'||!window.isSecureContext||!crypto.subtle){toast('這裡是檔案預覽，不能連線。請用正式網址打開再開車隊',8000);return}
   if(busy)return;busy=true;unlock();say('準備好了');store.set('name',$('name').value.trim());toast('連線中',12000);room=code;
-  let m=null;try{m=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}catch{}
-  try{const n=await connect(code);mic=m;muted=false;$('toast').hidden=true;net=n;enter('group');startGps();history.replaceState(null,'','#'+code);beat();timers.push(setInterval(beat,2000));if(!mic)toast('麥克風沒有開，你聽得到對方，但對方聽不到你',7000)}
-  catch{m?.getTracks().forEach(t=>t.stop());toast('連不上車隊，確認網路後再試一次；還是不行就重新開一個車隊',7000)}
+  try{const n=await connect(code);muted=false;$('toast').hidden=true;net=n;enter('group');startGps();history.replaceState(null,'','#'+code);beat();timers.push(setInterval(beat,2000));getMic()}
+  catch{toast('連不上車隊，確認網路後再試一次；還是不行就重新開一個車隊',7000)}
   busy=false;
 }
 function stop(){net?.send('x',me,{});const n=net;net=null;n?.close();rec?.stop();stopGps();clearInterval(demoT);timers.forEach(clearInterval);mic?.getTracks().forEach(t=>t.stop());mic=null;for(const id in peers)drop(id);wake?.release?.().catch(()=>{});wake=null;mode=null;meMk?.remove();meMk=null;pos=null;gpsAt=0;window.speechSynthesis?.cancel();history.replaceState(null,'',location.pathname+location.search);view('home')}
@@ -403,10 +402,13 @@ $('create').onclick=()=>group(rs(8));
 $('join').onclick=()=>{const c=clean($('code').value);if(c.length!==8||[...c].some(x=>!AB.includes(x))){toast('代碼是 8 個英文或數字，再確認一次');return}group(c)};
 $('code').onkeydown=e=>{if(e.key==='Enter')$('join').click()};
 $('solo').onclick=()=>{unlock();say('開始偵測測速');enter('solo');startGps()};
-$('demo').onclick=()=>{ // 沿台中旱溪西路往南，經過真實測速點
-  unlock();passed.clear();say('模擬開始');enter('demo');const s={lat:24.1438,lng:120.70003};let m=0,k=0;
+// 模擬：沿台中建成路往南，經過真實測速點
+const ROUTE=[[120.69437,24.14276],[120.6945,24.14251],[120.695,24.14189],[120.69544,24.14132],[120.69586,24.14082],[120.69644,24.14009],[120.69648,24.14001],[120.69654,24.13985],[120.69652,24.13716],[120.6965,24.13629],[120.69647,24.13604],[120.69642,24.13572],[120.6963,24.1354],[120.69611,24.13501],[120.69587,24.13465],[120.6956,24.13433],[120.69528,24.13403],[120.69499,24.1338],[120.6946,24.13357],[120.69377,24.1332],[120.69275,24.13278],[120.69024,24.13173],[120.68831,24.13091]].map(p=>({lng:p[0],lat:p[1]}));
+function along(m){for(let i=1;i<ROUTE.length;i++){const a=ROUTE[i-1],b=ROUTE[i],d=dist(a,b);if(m<=d||i===ROUTE.length-1){const t=Math.max(0,Math.min(1,m/d));return{lat:a.lat+(b.lat-a.lat)*t,lng:a.lng+(b.lng-a.lng)*t,h:brg(a,b)}}m-=d}}
+$('demo').onclick=()=>{
+  unlock();passed.clear();say('模擬開始');enter('demo');let m=120,k=0;
   const p=peers.DEMO={id:'DEMO',name:'朋友',col:COL[0],at:now(),pos:null,voice:'on',gapN:0};
-  const step=()=>{k++;const v=m<560?58:m<760?46:55;m+=v/3.6;p.at=now();p.pos={lat:s.lat-(m-60-k*9)/111195,lng:s.lng};onFix({timestamp:now(),coords:{latitude:s.lat-m/111195,longitude:s.lng,accuracy:5,speed:v/3.6,heading:180}});if(m>1500){clearInterval(demoT);toast('模擬結束，按「結束」回首頁')}};
+  const step=()=>{k++;const v=m<840?58:m<1000?46:55;m+=v/3.6;p.at=now();p.pos=along(Math.max(0,m-60-k*8));const q=along(m);onFix({timestamp:now(),coords:{latitude:q.lat,longitude:q.lng,accuracy:5,speed:v/3.6,heading:q.h}});drawPeers();if(m>1750){clearInterval(demoT);toast('模擬結束，按「結束」回首頁')}};
   step();demoT=setInterval(step,window.DEMO_MS||1000)};
 $('share').onclick=async()=>{if(mode!=='group')return;const u=location.origin+location.pathname+'#'+room;try{if(navigator.share)await navigator.share({title:'並騎',text:`加入我的車隊，代碼 ${room}`,url:u});else{await navigator.clipboard.writeText(u);toast('連結複製好了，傳給朋友就能加入')}}catch(e){if(e.name!=='AbortError')toast('車隊代碼：'+room,10000)}};
 $('follow').onclick=()=>{follow=true;$('follow').hidden=true;look()};
