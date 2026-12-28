@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>並騎</title>
+<meta name="theme-color" content="#ffffff"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="並騎"><meta name="referrer" content="strict-origin-when-cross-origin">
+<style>/*MAP_CSS*/</style>
+<style>
+:root{color-scheme:light;--bg:#fff;--soft:#eef1f4;--edge:#d5dbe1;--ink:#1b2126;--dim:#56626d;--blue:#1769e0;--on:#fff;--stop:#d9202b;--sh:0 2px 10px #0f1e2d33}
+.night{color-scheme:dark;--bg:#20262d;--soft:#303841;--edge:#46515c;--ink:#f3f6f8;--dim:#b2bdc7;--blue:#8ab8ff;--on:#0d1b2c;--stop:#ff5c62;--sh:0 2px 10px #0009}
+*{box-sizing:border-box;margin:0}[hidden]{display:none!important}
+html,body{height:100%;background:var(--bg);color:var(--ink);font:17px/1.5 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+button,input{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.view{display:none}.view.on{display:flex}
+#home{min-height:100%;flex-direction:column;gap:22px;max-width:460px;margin:auto;padding:calc(28px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom))}
+h1{font-size:44px;line-height:1.1;font-weight:900}h1+p{color:var(--dim);margin-top:8px}
+label{display:block;font-weight:700;margin-bottom:6px}
+input{width:100%;height:54px;padding:0 14px;border:1.5px solid var(--edge);border-radius:12px;background:var(--bg)}
+#code{text-transform:uppercase;font-weight:800;letter-spacing:.08em}
+.row{display:flex;gap:10px}.row input{min-width:0;flex:1}
+.b{min-height:54px;padding:8px 18px;border:0;border-radius:12px;background:var(--soft);font-weight:700;white-space:nowrap}
+.b.main{background:var(--blue);color:var(--on)}#create{width:100%;font-size:20px;min-height:62px}.b.wide{width:100%}
+.sec{border-top:1px solid var(--edge);padding-top:20px;display:grid;gap:10px}
+.note{color:var(--dim);font-size:15px}.note b{color:var(--ink)}
+#ride{position:fixed;inset:0;flex-direction:column;justify-content:space-between;pointer-events:none}
+#ride>*{pointer-events:auto}
+#map{position:absolute!important;inset:0;background:#eceff1}.night #map{background:#1f262e}
+.maplibregl-ctrl-attrib{font-size:10px!important}
+#nomap{position:absolute;left:24px;right:24px;top:38%;text-align:center;color:#44505b;font-weight:600}.night #nomap{color:#c3cdd6}
+#head{position:relative;padding:calc(10px + env(safe-area-inset-top)) 10px 0;display:grid;gap:8px;pointer-events:none}#head>*{pointer-events:auto}
+#ban{display:flex;align-items:center;gap:14px;padding:12px 16px;border-radius:18px;background:var(--bg);box-shadow:var(--sh)}
+#ban.over{background:#c3121e;color:#fff}#ban.over #cama{color:#fff}
+#cam{min-width:0}#camd{font-size:32px;font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums}
+#cama{color:var(--dim);font-size:15px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#sign{flex:none;width:76px;height:76px;border-radius:50%;background:#fff;border:9px solid #d9202b;color:#111;display:grid;place-items:center;font-weight:900;font-size:33px;letter-spacing:-.05em}
+#sign.t{font-size:16px;letter-spacing:0;line-height:1.1;text-align:center}
+#pills{display:flex;justify-content:space-between;gap:8px}
+.pill{min-height:44px;display:flex;align-items:center;padding:4px 16px;border:0;border-radius:22px;background:var(--bg);box-shadow:var(--sh);font-size:15px;font-weight:700}
+#foot{position:relative;pointer-events:none}#foot>*{pointer-events:auto}
+#mid{display:flex;justify-content:space-between;align-items:flex-end;padding:0 12px 14px;pointer-events:none}#mid>*{pointer-events:auto}
+#sp{width:98px;height:98px;border-radius:50%;background:var(--bg);box-shadow:var(--sh);display:grid;place-content:center;text-align:center}
+#sp.over{background:#c3121e;color:#fff}#sp.over #unit{color:#fff}
+#spd{font-size:46px;line-height:.95;font-weight:900;font-variant-numeric:tabular-nums;letter-spacing:-.04em}#unit{font-size:13px;color:var(--dim)}
+#tools{display:grid;gap:10px}.rd{width:52px;height:52px;border:0;border-radius:50%;background:var(--bg);box-shadow:var(--sh);display:grid;place-items:center;padding:0}.rd svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#follow{background:var(--blue);color:var(--on)}
+#dash{padding:14px 14px calc(12px + env(safe-area-inset-bottom));display:grid;gap:10px;background:var(--bg);border-radius:22px 22px 0 0;box-shadow:var(--sh)}
+#peers{display:flex;gap:8px;overflow-x:auto}
+.p{flex:1 0 auto;min-width:150px;display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:center}
+.p i{grid-row:1/3;width:42px;height:42px;border-radius:50%;background:var(--c);color:#111;display:grid;place-items:center;font-style:normal;font-weight:900}
+.p b{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3}.p span{font-size:15px;color:var(--dim);line-height:1.3}.p strong{color:var(--ink)}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.g3 .b{padding:4px}
+#mute[aria-pressed=true]{background:var(--ink);color:var(--bg)}#clip.rec{background:#c3121e;color:#fff}#end{color:var(--stop)}
+.mk{width:38px;height:38px;border-radius:50%;background:var(--c);border:3px solid #fff;box-shadow:0 2px 6px #0006;display:grid;place-items:center;color:#111;font-weight:900;font-size:16px}.mk.old{opacity:.45}
+.maplibregl-popup-content{color:#1b2126;font:600 15px/1.4 inherit;border-radius:12px;padding:12px 16px}
+#toast{position:fixed;z-index:2000;left:50%;top:calc(76px + env(safe-area-inset-top));transform:translateX(-50%);width:max-content;max-width:90vw;background:#1b2126;color:#fff;font-weight:700;padding:10px 16px;border-radius:12px;box-shadow:var(--sh)}
+dialog{margin:auto;border:0;border-radius:18px;background:var(--bg);color:var(--ink);padding:20px;max-width:340px}dialog p{margin-bottom:16px}dialog::backdrop{background:#0008}
+@media(max-height:640px){#sp{width:80px;height:80px}#spd{font-size:38px}.g3 .b{min-height:46px}#sign{width:62px;height:62px;font-size:27px;border-width:7px}}
+@media(orientation:landscape) and (max-height:520px){#head,#foot{width:54%}#foot{margin-left:auto}#ride{flex-direction:row}#foot{align-self:flex-end}#head{align-self:flex-start;width:46%}}
+#attr{font-size:11px;line-height:1;color:var(--dim);text-align:center}#attr a{color:inherit}
+</style></head><body>
+<main id="home" class="view on">
+ <header><h1>並騎</h1><p>一起騎車時通話、看彼此位置，前方有測速會用語音提醒。</p></header>
+ <div><label for="name">你的名字</label><input id="name" maxlength="10" autocomplete="nickname" placeholder="例如：阿彰"></div>
+ <div class="sec"><button class="b main" id="create">開一個車隊</button>
+  <label for="code" style="margin:8px 0 -4px">或輸入朋友給的代碼</label><div class="row"><input id="code" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="8 碼"><button class="b" id="join">加入</button></div></div>
+ <div class="sec"><button class="b wide" id="solo">自己騎，只開測速</button><button class="b wide" id="demo">坐著先試一次（模擬）</button></div>
+ <div class="sec note"><p><b>出發前設定好，騎車時不要操作手機。</b>手機要固定在車架上，畫面保持開著；切到別的 App 或鎖螢幕，定位和提醒會停。</p><p id="datan"></p><p>點位來自警政署與各縣市公開資料，可能有缺漏，實際以現場標誌為準。</p></div>
+</main>
+<main id="ride" class="view">
+ <div id="map"></div><p id="nomap" hidden>地圖載入不到。如果你是在檔案預覽裡看，這是正常的，放上網路後就會出現；測速和其他功能照常。</p>
+ <div id="head">
+  <div id="ban" hidden><div id="sign"></div><div id="cam"><div id="camd"></div><div id="cama"></div></div></div>
+  <div id="pills"><button class="pill" id="share"></button><span class="pill" id="gps" role="status">等待定位</span></div>
+ </div>
+ <div id="foot">
+  <div id="mid"><div id="sp"><div id="spd">0</div><div id="unit">km/h</div></div>
+   <div id="tools"><button class="rd" id="follow" hidden aria-label="回到我的位置"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button><button class="rd" id="north" aria-label="切換車頭朝上或北方朝上"><svg viewBox="0 0 24 24"><path d="M12 3l5 9H7z" fill="#d9202b" stroke="#d9202b"/><path d="M12 21l5-9H7z"/></svg></button><button class="rd" id="dn" aria-label="切換白天或夜晚地圖"><svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg></button></div></div>
+  <section id="dash"><div id="peers"></div>
+   <div class="g3" id="quick"><button class="b" data-q="0">等我一下</button><button class="b" data-q="1">我要加油</button><button class="b" data-q="2">靠邊停</button></div>
+   <div class="g3" id="ctl"><button class="b" id="mute" aria-pressed="false">麥克風開</button><button class="b" id="clip">錄一段話</button><button class="b" id="end">結束</button></div><p id="attr">地圖 <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>、OpenMapTiles、OpenFreeMap</p></section>
+ </div>
+</main>
+<div id="toast" role="status" hidden></div>
+<dialog id="dEnd"><p>結束後會停止通話，也不再分享你的位置。</p><form method="dialog" class="row"><button class="b" value="" style="flex:1">繼續騎</button><button class="b" value="y" style="flex:1;border-color:var(--stop)">結束</button></form></dialog>
+<script>/*LIBS*/</script><script>/*CAMS*/</script><script>/*APP*/</script>
+</body></html>
