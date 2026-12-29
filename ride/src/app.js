@@ -58,18 +58,29 @@ function checkCam(p){
   $('camd').textContent=say_m(h.d);$('cama').textContent=kind(h.c.t)+'，'+h.c.addr;
   s.classList.toggle('t',!h.c.lim);s.textContent=h.c.lim||(h.c.t&2?'紅燈照相':'科技執法');
   const st=passed.get(h.c.i)||{n:0,at:0,ov:0};if(now()-st.at>240e3)st.n=0;
-  const lim=h.c.lim?`，速限 ${h.c.lim}`:'';
   const mark=n=>{for(const c of nearby(p))if(dist(c,h.c)<70)passed.set(c.i,{...st,n,at:now()});passed.set(h.c.i,Object.assign(st,{n,at:now()}))};
-  if(st.n<1){mark(1);beep(880,2);say(`前方 ${say_m(h.d)}，${kind(h.c.t)}${lim}`,true)}
-  else if(over&&now()-st.ov>6000){st.ov=now();mark(Math.max(1,st.n));beep(1250,4);say(`超速了，速限 ${h.c.lim}`,true)}
+  const dk='d'+Math.max(1,Math.min(6,Math.round(h.d/100))),tail=(h.c.t&8?'k8':h.c.t&16?'k16':h.c.t&1?'k1':h.c.t&2?'k2':'k4')+(h.c.lim?' l'+h.c.lim:'');
+  if(st.n<1){mark(1);beep(880,2);say(dk+' '+tail,true)}
+  else if(over&&now()-st.ov>6000){st.ov=now();mark(Math.max(1,st.n));beep(1250,3);say('over l'+h.c.lim,true)}
+  else if(st.n<2&&h.d<=130){mark(2);beep(880,1);say(dk+' '+tail,true)}
 }
 
 /* ---------- 聲音 ---------- */
-let voice=null;const pick=()=>{const v=window.speechSynthesis?.getVoices()||[];voice=v.find(x=>/zh[-_]TW/i.test(x.lang))||v.find(x=>/^zh/i.test(x.lang))||null};
-pick();window.speechSynthesis?.addEventListener?.('voiceschanged',pick);
-function say(t,urgent){(window.SAID??=[]).push(t);const s=window.speechSynthesis;if(!s)return;if(urgent)s.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='zh-TW';if(voice)u.voice=voice;u.rate=1.1;s.speak(u)}
-function unlock(){try{audio??=new(window.AudioContext||webkitAudioContext)();audio.resume()}catch{}}
-function beep(f,n){if(!audio)return;audio.resume?.();for(let i=0;i<n;i++){const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+i*.2;o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.2,t);g.gain.exponentialRampToValueAtTime(.001,t+.15);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.16)}}
+// 語音是事先錄好放在程式裡的，不靠手機內建朗讀；iPhone 開靜音模式也要出聲
+const VB={};let vNode=null,vEnd=0,vGain=null;
+async function loadVoice(){if(!audio||VB.ok)return;VB.ok=1;await Promise.all(Object.entries(VOICE).map(async([k,b])=>{try{const u=Uint8Array.from(atob(b),c=>c.charCodeAt(0));VB[k]=await new Promise((r,x)=>{const p=audio.decodeAudioData(u.buffer,r,x);p?.catch?.(()=>{})})}catch{}}));if(!VB.over)VB.ok=0;(VB.wait||[]).forEach(f=>f());VB.wait=[]}
+function say(keys,urgent){keys=keys.split(' ');(window.SAID??=[]).push(keys.join(' '));if(!audio)return;
+  if(!VB.over){(VB.wait??=[]).push(()=>play(keys,urgent));loadVoice();return}play(keys,urgent)}
+let playing=[];
+function play(keys,urgent){if(audio.state!=='running')audio.resume?.();
+  if(!vGain){vGain=audio.createGain();vGain.gain.value=1.9;const c=audio.createDynamicsCompressor();c.threshold.value=-10;c.ratio.value=8;vGain.connect(c).connect(audio.destination)}
+  if(urgent){for(const s of playing)try{s.stop()}catch{}playing=[];vEnd=0}
+  let t=Math.max(audio.currentTime+.05,vEnd);if(!urgent&&t-audio.currentTime>8)return;
+  if(urgent)t+=beepLen;
+  for(const k of keys){const b=VB[k];if(!b)continue;const s=audio.createBufferSource();s.buffer=b;s.connect(vGain);s.start(t);t+=b.duration+.02;playing.push(s);s.onended=()=>{playing=playing.filter(x=>x!==s)}}vEnd=t}
+let beepLen=0;
+function unlock(){try{audio??=new(window.AudioContext||webkitAudioContext)();audio.resume();loadVoice()}catch{}}
+function beep(f,n){if(!audio)return;beepLen=n*.2;setTimeout(()=>beepLen=0,50);audio.resume?.();for(let i=0;i<n;i++){const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+i*.2;o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.2,t);g.gain.exponentialRampToValueAtTime(.001,t+.15);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.16)}}
 let tt;function toast(m,ms=4000){$('toast').textContent=m;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,ms)}
 
 /* ---------- 定位 ---------- */
@@ -79,7 +90,7 @@ function onFix(g){
   let v=c.speed,h=c.heading;
   if(pos){const dt=(n.t-pos.t)/1000,d=dist(pos,n);if(dt<=0)return;if(v==null||v<0||isNaN(v))v=dt<10?(d<n.acc*.3?0:d/dt):0;if(h==null||h<0||isNaN(h))h=d>Math.max(6,n.acc*.4)?brg(pos,n):pos.hdg}
   n.kmh=Math.max(0,(v||0)*3.6);n.hdg=n.kmh<5&&pos?pos.hdg:(h==null||isNaN(h)?null:h);
-  pos=n;gpsAt=now();drawMe();checkCam(n);checkGap();
+  pos=n;gpsAt=now();navStep(n);drawMe();checkCam(n);checkGap();
 }
 function startGps(){stopGps();if(!navigator.geolocation){$('gps').textContent='不支援定位';return}
   watch=navigator.geolocation.watchPosition(onFix,e=>{$('gps').textContent=e.code===1?'定位被關閉':'收不到定位';if(e.code===1)toast('請到瀏覽器設定允許這個網站使用位置，再重新進來',8000)},{enableHighAccuracy:true,maximumAge:0,timeout:20000})}
@@ -113,13 +124,17 @@ function initMap(){
   try{map=new maplibregl.Map({container:'map',style:st,center:[120.73,24.144],zoom:15,pitch:0,maxPitch:60,attributionControl:false,localIdeographFontFamily:'"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif'})}catch{map=null;$('nomap').hidden=false;return}
   const slow=setTimeout(()=>{$('nomap').hidden=false},9000);
   map.on('sourcedata',e=>{if(e.sourceId==='openmaptiles'&&e.tile){clearTimeout(slow);$('nomap').hidden=true}});
-  map.on('style.load',()=>{ready=true;drawCams();setNight(night)});
+  map.on('style.load',()=>{ready=true;drawCams();setNight(night);drawRoute()});
   map.on('styleimagemissing',e=>{if(!map.hasImage(e.id))map.addImage(e.id,{width:1,height:1,data:new Uint8Array(4)})});
   map.on('error',e=>{(window.MERR??=[]).push(String(e.error?.message))});
   for(const ev of ['dragstart','zoomstart','rotatestart'])map.on(ev,e=>{if(e.originalEvent){follow=false;$('follow').hidden=false}});
+  let hold=null,hx;const cancel=()=>{clearTimeout(hold);hold=null};
+  const press=e=>{if(e.originalEvent.touches?.length>1){cancel();return}hx=e.point;cancel();hold=setTimeout(()=>{hold=null;pickPlace({name:'地圖上選的位置',sub:'',lat:e.lngLat.lat,lng:e.lngLat.lng})},650)};
+  map.on('touchstart',press);map.on('mousedown',press);for(const ev of ['touchend','touchcancel','mouseup','dragstart','zoomstart'])map.on(ev,cancel);for(const ev of ['touchmove','mousemove'])map.on(ev,e=>{if(hold&&hx.dist(e.point)>12)cancel()});
+  map.on('click',e=>{const r=[[e.point.x-14,e.point.y-14],[e.point.x+14,e.point.y+14]];if(map.queryRenderedFeatures(r,{layers:['cams']}).length)return;const f=map.queryRenderedFeatures(r).find(f=>/^poi/.test(f.layer.id)&&f.properties.name);if(f&&!navT)pickPlace({name:f.properties['name:zh-Hant']||f.properties.name,sub:'',lng:f.geometry.coordinates[0],lat:f.geometry.coordinates[1]})});
   map.on('click','cams',e=>{const c=cams[e.features[0].properties.i];if(!c)return;camPop?.remove();camPop=new maplibregl.Popup({closeButton:false,offset:18}).setLngLat([c.lng,c.lat]).setText(kind(c.t)+(c.lim?'，速限 '+c.lim:'')+'，'+c.addr).addTo(map)});
 }
-function look(jump){if(!map||!follow||!pos)return;const H=map.getContainer().clientHeight,o={center:[pos.lng,pos.lat],bearing:northUp?0:pos.hdg??0,pitch:northUp?0:48,zoom:pos.kmh>70?15.4:16.6,padding:{top:northUp?0:H*.22,bottom:northUp?0:$('dash').offsetHeight*.5,left:0,right:0}};jump?map.jumpTo(o):map.easeTo({...o,duration:950,easing:t=>t})}
+function look(jump){if(!map||!follow||!pos||(trip&&!navT))return;const H=map.getContainer().clientHeight,o={center:[pos.lng,pos.lat],bearing:northUp?0:pos.hdg??0,pitch:northUp?0:48,zoom:pos.kmh>70?15.4:16.6,padding:{top:northUp?0:H*.22,bottom:northUp?0:$('dash').offsetHeight*.5,left:0,right:0}};jump?map.jumpTo(o):map.easeTo({...o,duration:950,easing:t=>t})}
 function drawMe(){
   $('spd').textContent=Math.round(pos.kmh);$('gps').textContent=pos.acc>40?'定位較不準':'定位正常';
   if(!map)return;const ll=[pos.lng,pos.lat],first=!meMk;
@@ -140,8 +155,66 @@ function drawPeers(){
 }
 const voiceText=p=>p.el?.paused?'點一下畫面開聲音':p.mute?'對方麥克風沒開':p.hear===false?'聽不到對方，重接中':(mic&&!muted&&p.hearsMe===false)?'對方聽不到你，重接中':'通話中';
 function checkGap(){for(const p of Object.values(peers)){if(!p.pos||now()-p.at>20e3)continue;const d=dist(pos,p.pos);
-  if(d>500&&!p.gap){if(++p.gapN>=3){p.gap=true;const b=pos.hdg==null?null:adiff(brg(pos,p.pos),pos.hdg);say(`${p.name}${b==null?'':b>90?'在你後面':'在你前面'}，距離 ${say_m(d)}`)}}
+  if(d>500&&!p.gap){if(++p.gapN>=3){p.gap=true;say('gap');toast(p.name+' 離你 '+say_m(d),6000)}}
   else if(d<350){p.gap=false;p.gapN=0}else if(d<=500)p.gapN=0}}
+
+/* ---------- 搜尋地點：不用離開 App ---------- */
+const API=window.TEST_API||{photon:'https://photon.komoot.io/api/',nomi:'https://nominatim.openstreetmap.org/search',route:'https://valhalla1.openstreetmap.de/route'};
+const KIND={bus_stop:'公車站',bus_station:'公車站',restaurant:'餐廳',cafe:'咖啡廳',fast_food:'速食',marketplace:'市場',convenience:'便利商店',fuel:'加油站',train_station:'車站',station:'車站',university:'大學',school:'學校',hospital:'醫院',parking:'停車場',motorcycle_parking:'機車停車場',hotel:'旅館',park:'公園',attraction:'景點',supermarket:'超市',bicycle_rental:'公共自行車'};
+const getJ=async(u,ms=9000)=>{const c=new AbortController,x=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw Error(r.status);return await r.json()}finally{clearTimeout(x)}};
+const fixQ=q=>q.trim().replace(/([1-9])(?=段)/g,d=>'零一二三四五六七八九'[d]);
+async function photon(q){const c=pos||{lat:24.144,lng:120.69},j=await getJ(`${API.photon}?limit=12&lat=${c.lat.toFixed(2)}&lon=${c.lng.toFixed(2)}&bbox=118,21.5,122.3,26.5&q=${encodeURIComponent(q)}`);
+  return j.features.filter(f=>f.properties.name||f.properties.street).map(f=>{const p=f.properties;return{name:p.name||p.street+(p.housenumber||''),sub:[...new Set([p.city||p.county,p.district,p.street])].filter(x=>x&&x!==p.name).join(''),k:p.osm_value,lat:f.geometry.coordinates[1],lng:f.geometry.coordinates[0]}})}
+async function nomi(q){const j=await getJ(`${API.nomi}?format=jsonv2&limit=8&countrycodes=tw&accept-language=zh-TW&q=${encodeURIComponent(q)}`);return j.map(x=>({name:x.name||x.display_name.split(',')[0],sub:x.display_name.split(', ').slice(1).filter(s=>!/^\d+$|灣$|里$/.test(s)).reverse().join(''),k:x.type,lat:+x.lat,lng:+x.lon}))}
+const low=x=>/bus_stop|cycleway|footway|bicycle_rental|platform/.test(x.k)?1:0;
+function tidy(l){const o=[];for(const x of l)if(isFinite(x.lat)&&!o.some(y=>y.name===x.name&&dist(x,y)<250))o.push(x);return o.sort((a,b)=>low(a)-low(b)).slice(0,10)}
+let sN=0,sT=null;
+async function search(q,full){const n=++sN;q=fixQ(q);if(!q){showRecent();return}
+  $('smsg').textContent='搜尋中';let l=[],note='',bad=0;
+  const run=async s=>{const r=await Promise.allSettled([photon(s),...(full?[nomi(s)]:[])]);bad=r.every(x=>x.status==='rejected');return tidy(r.flatMap(x=>x.status==='fulfilled'?x.value:[]))};
+  l=await run(q);
+  if(n!==sN)return;
+  if(!l.length&&full&&/\d/.test(q)){const s=q.replace(/\d+(之\d+)?號.*$/,'').replace(/\d+[巷弄].*$/,'');if(s!==q&&s){l=await run(s);if(l.length)note='找不到這個門牌，下面是那條路的位置'}}
+  if(n!==sN)return;
+  $('smsg').textContent=l.length?note:bad?'搜尋連不上，等一下再試':full?'找不到。換個寫法，或回地圖長按那個位置':'按鍵盤的「搜尋」找更多';list(l)}
+function list(l){$('sres').replaceChildren(...l.map(x=>{const b=document.createElement('button');b.className='sr';const m=document.createElement('b');m.textContent=x.name;const s=document.createElement('span');s.textContent=[pos?say_m(dist(pos,x)):'',KIND[x.k]||'',x.sub].filter(Boolean).join('，');b.append(m,s);b.onclick=()=>{closeSearch();pickPlace(x)};return b}))}
+const recent=()=>{try{const l=JSON.parse(store.get('recent')||'[]');return Array.isArray(l)?l:[]}catch{return[]}};
+function showRecent(){const l=recent();$('smsg').textContent=l.length?'最近去過':'輸入店名、景點或路名';list(l)}
+function openSearch(){$('toast').hidden=true;$('search').hidden=false;$('sq').value='';showRecent();$('sq').focus();if(pos?.kmh>12)toast('先停車再打字')}
+function closeSearch(){sN++;clearTimeout(sT);$('sq').blur();$('search').hidden=true}
+
+/* ---------- 機車導航 ---------- */
+let trip=null,navT=false,destMk=null,routeN=0;
+const ACT=t=>[14,15].includes(t)?'L':[10,11].includes(t)?'R':[16,19,21,24,38].includes(t)?'BL':[9,18,20,23,37].includes(t)?'BR':[12,13].includes(t)?'U':t===26?'RO':[4,5,6].includes(t)?'end':null;
+const ATX={L:'左轉，注意兩段式',R:'右轉',BL:'靠左',BR:'靠右',U:'迴轉',RO:'進圓環',end:'到達目的地'},ROT={L:-90,R:90,BL:-40,BR:40,U:180,RO:0,end:0};
+function poly6(s){const o=[];let i=0,a=0,b=0;const n=()=>{let r=0,h=0,c;do{c=s.charCodeAt(i++)-63;r|=(c&31)<<h;h+=5}while(c>=32);return r&1?~(r>>1):r>>1};while(i<s.length){a+=n();b+=n();o.push({lat:a/1e6,lng:b/1e6})}return o}
+async function getRoute(to){const body={locations:[{lat:pos.lat,lon:pos.lng,...(pos.hdg!=null&&pos.kmh>8?{heading:Math.round(pos.hdg),heading_tolerance:60}:{})},{lat:to.lat,lon:to.lng}],costing:'motor_scooter',costing_options:{motor_scooter:{use_highways:0,top_speed:60}},units:'kilometers'};
+  const j=await getJ(API.route+'?json='+encodeURIComponent(JSON.stringify(body)),15000),g=j.trip.legs[0],pts=poly6(g.shape),cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+dist(pts[i-1],pts[i]));
+  return{pts,cum,len:cum.at(-1),sec:j.trip.summary.time,i:0,off:0,steps:g.maneuvers.map(m=>({a:ACT(m.type),at:cum[m.begin_shape_index],road:(m.street_names||[]).find(s=>/[\u4e00-\u9fff]/.test(s))||'',said:0})).filter(s=>s.a)}}
+async function pickPlace(x){if(navT)return;const n=++routeN;trip={to:x,r:null};camPop?.remove();$('pick').hidden=false;$('quick').hidden=true;$('pname').textContent=x.name;$('pinfo').textContent='計算路線中';$('go').disabled=true;
+  if(!map)return;destMk?.remove();const e=document.createElement('div');e.innerHTML='<svg width="38" height="48" viewBox="0 0 38 48"><path d="M19 2a16 16 0 0 0-16 16c0 12 16 28 16 28s16-16 16-28A16 16 0 0 0 19 2z" fill="#d9202b" stroke="#fff" stroke-width="3"/><circle cx="19" cy="18" r="6" fill="#fff"/></svg>';destMk=new maplibregl.Marker({element:e,anchor:'bottom'}).setLngLat([x.lng,x.lat]).addTo(map);
+  if(!pos){map.easeTo({center:[x.lng,x.lat],pitch:0,bearing:0,zoom:15});$('pinfo').textContent='等待定位，收到後請再選一次';return}
+  try{const r=await getRoute(x);if(n!==routeN||!trip)return;trip.r=r;drawRoute();$('pinfo').textContent=info(r.len,r.sec);$('go').disabled=false;const b=new maplibregl.LngLatBounds();r.pts.forEach(p=>b.extend([p.lng,p.lat]));map.fitBounds(b,{padding:{top:140,bottom:$('dash').offsetHeight+90,left:50,right:60},pitch:0,bearing:0,maxZoom:16,duration:700})}
+  catch{if(n===routeN)$('pinfo').textContent='算不出路線，等一下再試或換個位置'}}
+const mins=s=>s<3600?Math.max(1,Math.round(s/60))+' 分鐘':Math.floor(s/3600)+' 小時 '+Math.round(s%3600/60)+' 分',info=(l,s)=>`${say_m(l)}，約 ${mins(s)}，${new Date(now()+s*1000).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false})} 到`;
+function drawRoute(){if(!ready)return;const r=trip?.r,d={type:'FeatureCollection',features:r?[{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:[...(navT&&pos&&r.off<1?[[pos.lng,pos.lat]]:[]),...r.pts.slice(navT?r.i+1:0).map(p=>[p.lng,p.lat])]}}]:[]};if(d.features[0]?.geometry.coordinates.length<2)d.features=[];
+  const s=map.getSource('route');if(s)return s.setData(d);map.addSource('route',{type:'geojson',data:d});const before=map.getStyle().layers.find(l=>l.type==='symbol')?.id;
+  for(const[id,c,w]of[['route-c','#ffffff',[12,6,17,17]],['route','#2f7df6',[12,4,17,12]]])map.addLayer({id,type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':c,'line-width':['interpolate',['linear'],['zoom'],...w]}},before)}
+function startNav(){if(!trip?.r)return;navT=true;follow=true;$('follow').hidden=true;$('pick').hidden=true;$('quick').hidden=mode!=='group';$('nav').hidden=$('left').hidden=false;$('find').hidden=true;say('go');store.set('recent',JSON.stringify([trip.to,...recent().filter(x=>x.name!==trip.to.name)].slice(0,6)));if(pos)navStep(pos);look()}
+function endNav(){routeN++;trip=null;navT=false;destMk?.remove();destMk=null;for(const i of ['nav','left','pick'])$(i).hidden=true;$('find').hidden=false;$('quick').hidden=mode!=='group';drawRoute();if(mode)look()}
+function navStep(p){if(!navT||!trip?.r)return;const r=trip.r;let best=1e9,bi=r.i,along=r.cum[r.i];
+  const scan=(a,b)=>{for(let i=a;i<b;i++){const A=r.pts[i],B=r.pts[i+1],kx=Math.cos(A.lat*R),bx=(B.lng-A.lng)*kx,by=B.lat-A.lat,px=(p.lng-A.lng)*kx,py=p.lat-A.lat,L=bx*bx+by*by,t=L?Math.max(0,Math.min(1,(px*bx+py*by)/L)):0,d=Math.hypot(px-bx*t,py-by*t)*R*6371e3;if(d<best-.5){best=d;bi=i;along=r.cum[i]+(r.cum[i+1]-r.cum[i])*t}}};
+  let e=r.i;while(e<r.pts.length-1&&r.cum[e]<r.cum[r.i]+400)e++;scan(Math.max(0,r.i-3),e);if(best>60)scan(0,r.pts.length-1);
+  if(best>Math.max(45,p.acc*1.5)){r.off++;if(r.off>=4&&now()-(trip.reAt||0)>12000){trip.reAt=now();const n=++routeN,to=trip.to;say('re');toast('重新規劃路線');getRoute(to).then(x=>{if(n===routeN&&navT)trip.r=x,drawRoute()}).catch(()=>toast('暫時算不出新路線'))}}
+  else{r.off=0;r.i=bi}
+  const left=r.len-along,s=r.steps.find(s=>s.at>along+4)||r.steps.at(-1);
+  $('left').firstElementChild.textContent=info(left,r.sec*left/r.len);drawRoute();if(!s)return;
+  const d=Math.max(0,s.at-along);$('nd').textContent=say_m(d);$('nt').textContent=ATX[s.a]+(s.road&&s.a!=='end'?'，'+s.road:'');$('na').style.transform=`rotate(${ROT[s.a]}deg)`;
+  if(r.off)return;
+  if(s.a==='end'){if(d<25){say('arrive');toast('到了：'+trip.to.name,7000);endNav()}else if(d<150&&!s.said){s.said=1;say('near')}return}
+  const close=Math.max(45,p.kmh*1.1);
+  if(d<=close&&s.said<2){s.said=2;say(s.a==='L'?'Ln':s.a==='R'?'Rn':s.a)}
+  else if(d<=320&&d>close+60&&s.said<1){s.said=1;say('d'+Math.max(1,Math.round(d/100))+' '+s.a+(s.a==='L'?' hook':''))}}
 
 /* ---------- 加密連線：代碼就是鑰匙，中繼站只看得到亂碼 ---------- */
 async function connect(code){
@@ -165,7 +238,7 @@ function beat(){net?.send('l',me,{n:myName(),p:pos?[+pos.lat.toFixed(6),+pos.lng
 function peer(id,name){
   let p=peers[id];if(p||Object.keys(peers).length>=5)return p;
   p=peers[id]={id,name:String(name||'朋友').slice(0,10),col:COL[Object.keys(peers).length%6],at:now(),pos:null,voice:'try',tries:0,gapN:0};
-  say(p.name+'加入了');beat();if(me<id)call(p);return p;
+  say('join');toast(p.name+' 加入了');beat();if(me<id)call(p);return p;
 }
 function recv(k,id,o){
   if(k==='r'){const p=peer(String(o.f),o.n);if(p)signal(p,o);return}
@@ -173,9 +246,9 @@ function recv(k,id,o){
   if(k==='x'){drop(id,true);return}
   const p=peer(id,o.n);if(!p)return;const back=now()-p.at>20e3;p.at=now();
   if(k==='l'){if(Array.isArray(o.p)&&isFinite(o.p[0])&&isFinite(o.p[1]))p.pos={lat:+o.p[0],lng:+o.p[1]};p.mute=!!o.m;p.hearsMe=o.h?.[me];if(back&&p.voice!=='on'&&me<id){p.tries=0;call(p)}drawPeers()}
-  else if(k==='q'&&QUICK[o.i]){beep(660,2);toast(p.name+'：'+QUICK[o.i],6000);say(p.name+'說，'+QUICK[o.i])}
+  else if(k==='q'&&QUICK[o.i]){beep(660,2);toast(p.name+'：'+QUICK[o.i],6000);say('q q'+o.i)}
 }
-function drop(id,bye){const p=peers[id];if(!p)return;clearTimeout(p.tm);p.pc?.close();if(p.el){p.el.pause();p.el.srcObject=null;p.el.used=false}p.mk?.remove();delete peers[id];if(bye)say(p.name+'離開了');drawPeers()}
+function drop(id,bye){const p=peers[id];if(!p)return;clearTimeout(p.tm);p.pc?.close();if(p.el){p.el.pause();p.el.srcObject=null;p.el.used=false}p.mk?.remove();delete peers[id];if(bye){say('leave');toast(p.name+' 離開了')}drawPeers()}
 
 /* ---------- 通話：手機對手機直接連 ---------- */
 // iPhone 只准「按下按鈕當下」啟動的喇叭出聲，所以先開好 5 個備用，有人加入再接上他的聲音
@@ -197,7 +270,7 @@ function mkpc(p){
 }
 function retry(p){
   if(!peers[p.id])return;p.tries++;
-  if(p.tries>=3){p.voice='bad';if(!p.told){p.told=true;say(`和${p.name}的通話接不通，會繼續重試`)}}else p.voice='try';
+  if(p.tries>=3){p.voice='bad';if(!p.told){p.told=true;say('nocall')}}else p.voice='try';
   drawPeers();clearTimeout(p.tm);if(me<p.id)p.tm=setTimeout(()=>{if(peers[p.id]&&now()-p.at<20e3)call(p)},p.tries>=3?30000:1500);
 }
 const gathered=pc=>new Promise(r=>{if(pc.iceGatheringState==='complete')return r();const t=setTimeout(r,3000);pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);r()}})});
@@ -220,34 +293,40 @@ function drawMute(){const b=$('mute');b.setAttribute('aria-pressed',String(muted
 const myName=()=>$('name').value.trim().slice(0,10)||'騎士';
 const view=v=>{for(const e of document.querySelectorAll('.view'))e.classList.toggle('on',e.id===v)};
 const clean=s=>s.toUpperCase().replace(/[^A-Z0-9]/g,'');
-function enter(m){mode=m;pos=null;follow=true;$('follow').hidden=true;view('ride');initMap();
+function enter(m){closeSearch();mode=m;pos=null;follow=true;$('follow').hidden=true;view('ride');initMap();
   $('share').textContent=m==='group'?`邀請 ${room.slice(0,4)} ${room.slice(4)}`:m==='demo'?'模擬中':'自己騎';
   $('quick').hidden=m!=='group';$('mute').hidden=m!=='group';$('ctl').style.gridTemplateColumns=m==='group'?'1fr 1fr':'1fr';
   $('spd').textContent='0';$('ban').hidden=true;$('sp').className='';autoNight();$('gps').textContent='等待定位';
   drawMute();drawPeers();lock();
-  timers=[setInterval(autoNight,60e3),setInterval(()=>{drawPeers();if(mode!=='demo'&&gpsAt&&now()-gpsAt>12e3){$('gps').textContent='定位中斷，暫不提醒';$('ban').hidden=true;$('sp').className=''}},1000)];
+  timers=[setInterval(autoNight,60e3),setInterval(()=>{drawPeers();if(mode!=='demo'&&gpsAt&&now()-gpsAt>12e3){if($('gps').textContent!=='定位中斷，暫不提醒')say('gps');$('gps').textContent='定位中斷，暫不提醒';$('ban').hidden=true;$('sp').className=''}},1000)];
 }
 let busy=false;
 async function group(code){
   if(!window.TEST_BROKERS&&location.protocol!=='https:'||!window.isSecureContext||!crypto.subtle){toast('這裡是檔案預覽，不能連線。請用正式網址打開再開車隊',8000);return}
   if(busy)return;busy=true;unlock();primeAudio();muted=false;const mp=getMic();store.set('name',$('name').value.trim());toast('連線中',12000);room=code;
-  try{const n=await connect(code);await Promise.race([mp,new Promise(r=>setTimeout(r,25000))]);primeAudio();$('toast').hidden=true;net=n;enter('group');startGps();history.replaceState(null,'','#'+code);beat();timers.push(setInterval(beat,2000),setInterval(checkVoice,3000));say('準備好了')}
+  try{const n=await connect(code);await Promise.race([mp,new Promise(r=>setTimeout(r,25000))]);primeAudio();$('toast').hidden=true;net=n;enter('group');startGps();history.replaceState(null,'','#'+code);beat();timers.push(setInterval(beat,2000),setInterval(checkVoice,3000));say('ready')}
   catch{mic?.getTracks().forEach(t=>t.stop());mic=null;toast('連不上車隊，確認網路後再試一次；還是不行就重新開一個車隊',7000)}
   busy=false;
 }
-function stop(){net?.send('x',me,{});const n=net;net=null;session('auto');n?.close();stopGps();clearInterval(demoT);timers.forEach(clearInterval);mic?.getTracks().forEach(t=>t.stop());mic=null;for(const id in peers)drop(id);wake?.release?.().catch(()=>{});wake=null;mode=null;meMk?.remove();meMk=null;pos=null;gpsAt=0;window.speechSynthesis?.cancel();history.replaceState(null,'',location.pathname+location.search);view('home')}
+function stop(){net?.send('x',me,{});const n=net;net=null;session('auto');n?.close();stopGps();clearInterval(demoT);timers.forEach(clearInterval);mic?.getTracks().forEach(t=>t.stop());mic=null;for(const id in peers)drop(id);wake?.release?.().catch(()=>{});wake=null;mode=null;meMk?.remove();meMk=null;pos=null;gpsAt=0;for(const s of playing)try{s.stop()}catch{}playing=[];vEnd=0;endNav();history.replaceState(null,'',location.pathname+location.search);view('home')}
 $('create').onclick=()=>group(rs(8));
 $('join').onclick=()=>{const c=clean($('code').value);if(c.length!==8||[...c].some(x=>!AB.includes(x))){toast('代碼是 8 個英文或數字，再確認一次');return}group(c)};
 $('code').onkeydown=e=>{if(e.key==='Enter')$('join').click()};
-$('solo').onclick=()=>{session('playback');unlock();say('開始偵測測速');enter('solo');startGps()};
+$('solo').onclick=()=>{session('playback');unlock();say('watch');enter('solo');startGps()};
 // 模擬：沿台中建成路往南，經過真實測速點
 const ROUTE=[[120.69437,24.14276],[120.6945,24.14251],[120.695,24.14189],[120.69544,24.14132],[120.69586,24.14082],[120.69644,24.14009],[120.69648,24.14001],[120.69654,24.13985],[120.69652,24.13716],[120.6965,24.13629],[120.69647,24.13604],[120.69642,24.13572],[120.6963,24.1354],[120.69611,24.13501],[120.69587,24.13465],[120.6956,24.13433],[120.69528,24.13403],[120.69499,24.1338],[120.6946,24.13357],[120.69377,24.1332],[120.69275,24.13278],[120.69024,24.13173],[120.68831,24.13091]].map(p=>({lng:p[0],lat:p[1]}));
 function along(m){for(let i=1;i<ROUTE.length;i++){const a=ROUTE[i-1],b=ROUTE[i],d=dist(a,b);if(m<=d||i===ROUTE.length-1){const t=Math.max(0,Math.min(1,m/d));return{lat:a.lat+(b.lat-a.lat)*t,lng:a.lng+(b.lng-a.lng)*t,h:brg(a,b)}}m-=d}}
 $('demo').onclick=()=>{
-  unlock();passed.clear();say('模擬開始');enter('demo');let m=120,k=0;
+  session('playback');unlock();passed.clear();say('demo');enter('demo');let m=120,k=0;
   const p=peers.DEMO={id:'DEMO',name:'朋友',col:COL[0],at:now(),pos:null,voice:'on',gapN:0};
-  const step=()=>{k++;const v=m<840?58:m<1000?46:55;m+=v/3.6;p.at=now();p.pos=along(Math.max(0,m-60-k*8));const q=along(m);onFix({timestamp:now(),coords:{latitude:q.lat,longitude:q.lng,accuracy:5,speed:v/3.6,heading:q.h}});drawPeers();if(m>1750){clearInterval(demoT);toast('模擬結束，按「結束」回首頁')}};
+  const step=()=>{k++;const v=m<840?58:m<1000?46:55;m+=v/3.6;p.at=now();p.pos=along(Math.max(0,m-60-k*8));const q=along(m);onFix({timestamp:now(),coords:{latitude:q.lat,longitude:q.lng,accuracy:5,speed:v/3.6,heading:q.h}});drawPeers();if(m>1750){clearInterval(demoT);toast('模擬結束，按「離開」回首頁')}};
   step();demoT=setInterval(step,window.DEMO_MS||1000)};
+$('find').onclick=openSearch;$('sx').onclick=closeSearch;
+$('sq').oninput=e=>{clearTimeout(sT);if(e.isComposing)return;sT=setTimeout(()=>search($('sq').value),400)};
+$('sq').addEventListener('compositionend',()=>{clearTimeout(sT);sT=setTimeout(()=>search($('sq').value),400)});
+$('sf').onsubmit=e=>{e.preventDefault();clearTimeout(sT);$('sq').blur();search($('sq').value,true)};
+$('go').onclick=startNav;$('nogo').onclick=$('stopnav').onclick=endNav;
+$('vtest').onclick=()=>{session('playback');unlock();beep(880,2);say('d3 k1 l50',true);toast('有聽到「前方三百公尺，測速照相，限速五十」嗎？沒有就把音量調大',7000)};
 $('share').onclick=async()=>{if(mode!=='group')return;const u=location.origin+location.pathname+'#'+room;try{if(navigator.share)await navigator.share({title:'並騎',text:`加入我的車隊，代碼 ${room}`,url:u});else{await navigator.clipboard.writeText(u);toast('連結複製好了，傳給朋友就能加入')}}catch(e){if(e.name!=='AbortError')toast('車隊代碼：'+room,10000)}};
 $('follow').onclick=()=>{follow=true;$('follow').hidden=true;look()};
 $('north').onclick=()=>{northUp=!northUp;follow=true;$('follow').hidden=true;look();toast(northUp?'北方朝上':'車頭朝上',1800)};
@@ -256,10 +335,10 @@ autoNight();
 $('mute').onclick=()=>{if(!mic){getMic();return}muted=!muted;track().enabled=!muted;drawMute();beat()};
 for(const b of document.querySelectorAll('[data-q]'))b.onclick=()=>{net?.send('q',me,{n:myName(),i:+b.dataset.q});toast('已告訴大家：'+QUICK[b.dataset.q])};
 $('end').onclick=()=>{const d=$('dEnd');if(mode!=='group'){stop();return}d.returnValue='';d.showModal();d.onclose=()=>{if(d.returnValue==='y')stop()}};
-document.addEventListener('visibilitychange',()=>{if(document.hidden||!mode)return;lock();if(mode!=='demo')startGps();audio?.resume?.();for(const p of Object.values(peers))p.el?.play().catch(()=>{});if(mode==='group'&&mic&&(track()?.muted||track()?.readyState==='ended'))setTimeout(()=>{if(track()?.muted||track()?.readyState==='ended')getMic()},1200)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden||!mode)return;lock();if(mode!=='demo')startGps();audio?.resume?.();if(navT)look();for(const p of Object.values(peers))p.el?.play().catch(()=>{});if(mode==='group'&&mic&&(track()?.muted||track()?.readyState==='ended'))setTimeout(()=>{if(track()?.muted||track()?.readyState==='ended')getMic()},1200)});
 document.addEventListener('click',()=>{for(const p of Object.values(peers))if(p.el?.paused)p.el.play().catch(()=>{})});
 addEventListener('pagehide',()=>net?.send('x',me,{}));
 $('name').value=store.get('name');
 const h=clean(location.hash);if(h.length===8){$('code').value=h;$('join').classList.add('main');$('join').style.width='auto';toast('填好名字，按「加入」就能進車隊',6000)}
-if(window.TEST_BROKERS)window.T={map:()=>map,dirDeg,peers:()=>peers,ahead,setP:p=>onFix(p),cams:()=>cams};
+if(window.TEST_BROKERS)window.T={VB,aud:()=>[audio?.state,playing.length,vEnd-audio?.currentTime],trip:()=>trip,map:()=>map,dirDeg,peers:()=>peers,ahead,setP:p=>onFix(p),cams:()=>cams};
 }

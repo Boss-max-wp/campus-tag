@@ -56,6 +56,14 @@ input{width:100%;height:54px;padding:0 14px;border:1.5px solid var(--edge);borde
 dialog{margin:auto;border:0;border-radius:18px;background:var(--bg);color:var(--ink);padding:20px;max-width:340px}dialog p{margin-bottom:16px}dialog::backdrop{background:#0008}
 @media(max-height:640px){#sp{width:80px;height:80px}#spd{font-size:38px}.g3 .b{min-height:46px}#sign{width:62px;height:62px;font-size:27px;border-width:7px}}
 @media(orientation:landscape) and (max-height:520px){#head,#foot{width:54%}#foot{margin-left:auto}#ride{flex-direction:row}#foot{align-self:flex-end}#head{align-self:flex-start;width:46%}}
+#find{display:flex;align-items:center;gap:12px;min-height:52px;padding:0 18px;border:0;border-radius:26px;background:var(--bg);color:var(--dim);box-shadow:var(--sh);text-align:left}
+#find svg,#nav svg{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#nav{display:flex;align-items:center;gap:14px;padding:12px 18px;border-radius:18px;background:#0b6b4b;color:#fff;box-shadow:var(--sh)}#nav svg{width:46px;height:46px}
+#nd{font-size:30px;font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums}#nt{font-size:18px;font-weight:700;line-height:1.35}
+#pick{display:grid;gap:4px}#pname{font-size:20px;line-height:1.3}#pinfo{color:var(--dim);margin-bottom:8px}.b:disabled{opacity:.5}
+#left{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:700}#left .b{min-height:46px;color:var(--stop)}
+#search{position:fixed;inset:0;z-index:1500;background:var(--bg);display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 14px 0}#sf{display:flex;gap:10px;align-items:center}#sf .rd{flex:none;box-shadow:none;background:var(--soft)}#smsg{padding:12px 4px 4px}
+#sres{overflow-y:auto;flex:1;padding-bottom:40px}.sr{display:block;width:100%;text-align:left;padding:13px 4px;border:0;border-bottom:1px solid var(--edge);background:none}.sr b{display:block;font-size:18px}.sr span{color:var(--dim);font-size:15px}
 #attr{font-size:11px;line-height:1;color:var(--dim);text-align:center}#attr a{color:inherit}
 </style></head><body>
 <main id="home" class="view on">
@@ -63,23 +71,27 @@ dialog{margin:auto;border:0;border-radius:18px;background:var(--bg);color:var(--
  <div><label for="name">你的名字</label><input id="name" maxlength="10" autocomplete="nickname" placeholder="例如：阿彰"></div>
  <div class="sec"><button class="b main" id="create">開一個車隊</button>
   <label for="code" style="margin:8px 0 -4px">或輸入朋友給的代碼</label><div class="row"><input id="code" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="8 碼"><button class="b" id="join">加入</button></div></div>
- <div class="sec"><button class="b wide" id="solo">自己騎，只開測速</button><button class="b wide" id="demo">坐著先試一次（模擬）</button></div>
+ <div class="sec"><button class="b wide" id="solo">自己騎，只開測速</button><button class="b wide" id="demo">坐著先試一次（模擬）</button><button class="b wide" id="vtest">試聽提醒聲音</button></div>
  <div class="sec note"><p><b>出發前設定好，騎車時不要操作手機。</b>手機要固定在車架上，畫面保持開著；切到別的 App 或鎖螢幕，定位和提醒會停。</p><p id="datan"></p><p>點位來自警政署與各縣市公開資料，可能有缺漏，實際以現場標誌為準。</p></div>
 </main>
 <main id="ride" class="view">
  <div id="map"></div><p id="nomap" hidden>地圖還沒載入，請確認網路。測速提醒照常運作。</p>
  <div id="head">
   <div id="ban" hidden><div id="sign"></div><div id="cam"><div id="camd"></div><div id="cama"></div></div></div>
+  <div id="nav" hidden><svg id="na" viewBox="0 0 24 24"><path d="M12 21V4M5 11l7-7 7 7"/></svg><div><div id="nd"></div><div id="nt"></div></div></div>
+  <button id="find"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg>要去哪裡？</button>
   <div id="pills"><button class="pill" id="share"></button><span class="pill" id="gps" role="status">等待定位</span></div>
  </div>
  <div id="foot">
   <div id="mid"><div id="sp"><div id="spd">0</div><div id="unit">km/h</div></div>
    <div id="tools"><button class="rd" id="follow" hidden aria-label="回到我的位置"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button><button class="rd" id="north" aria-label="切換車頭朝上或北方朝上"><svg viewBox="0 0 24 24"><path d="M12 3l5 9H7z" fill="#d9202b" stroke="#d9202b"/><path d="M12 21l5-9H7z"/></svg></button><button class="rd" id="dn" aria-label="切換白天或夜晚地圖"><svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg></button></div></div>
-  <section id="dash"><div id="peers"></div>
+  <section id="dash"><div id="pick" hidden><b id="pname"></b><p id="pinfo"></p><div class="row"><button class="b main" id="go" style="flex:1">開始導航</button><button class="b" id="nogo">取消</button></div></div>
+   <div id="left" hidden><span></span><button class="b" id="stopnav">結束導航</button></div><div id="peers"></div>
    <div class="g3" id="quick"><button class="b" data-q="0">等我一下</button><button class="b" data-q="1">我要加油</button><button class="b" data-q="2">靠邊停</button></div>
-   <div class="g3" id="ctl"><button class="b" id="mute" aria-pressed="false">麥克風開</button><button class="b" id="end">結束</button></div><p id="attr">地圖 <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>、OpenMapTiles、OpenFreeMap</p></section>
+   <div class="g3" id="ctl"><button class="b" id="mute" aria-pressed="false">麥克風開</button><button class="b" id="end">離開</button></div><p id="attr">地圖 <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>、OpenMapTiles、OpenFreeMap，搜尋 Photon，路線 Valhalla</p></section>
  </div>
 </main>
+<div id="search" hidden role="dialog" aria-label="搜尋地點"><form id="sf" action="."><button type="button" class="rd" id="sx" aria-label="回地圖"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><input id="sq" type="search" enterkeyhint="search" autocomplete="off" aria-label="要去哪裡" placeholder="店名、景點或路名"></form><p id="smsg" class="note" role="status"></p><div id="sres"></div></div>
 <div id="toast" role="status" hidden></div>
 <dialog id="dEnd"><p>結束後會停止通話，也不再分享你的位置。</p><form method="dialog" class="row"><button class="b" value="" style="flex:1">繼續騎</button><button class="b" value="y" style="flex:1;border-color:var(--stop)">結束</button></form></dialog>
 <script>/*LIBS*/</script><script>/*CAMS*/</script><script>/*APP*/</script>
